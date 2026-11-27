@@ -26,7 +26,7 @@ build() {
 	cd "$pkgname"
 	export RUSTUP_TOOLCHAIN=stable
 	npm run build
-	cargo build --frozen --release -p knock-app -p knock-cli
+	cargo build --frozen --release -p knock-app -p knock-cli --features knock-app/custom-protocol
 }
 
 check() {
