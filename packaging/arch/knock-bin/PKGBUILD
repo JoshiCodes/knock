@@ -10,6 +10,7 @@ depends=('webkit2gtk-4.1' 'gtk3' 'libsecret' 'hicolor-icon-theme')
 optdepends=('kwallet: store secrets in KWallet' 'gnome-keyring: store secrets in GNOME Keyring')
 provides=('knock')
 conflicts=('knock')
+options=('!debug' '!strip')
 source=("knock_${pkgver}_amd64.deb::$url/releases/download/v$pkgver/knock_${pkgver}_amd64.deb")
 sha256sums=('SKIP')
 
