@@ -87,7 +87,7 @@
 			<div class="flex items-center gap-4">
 				<div class="flex-1">
 					<div>Tell me about new versions</div>
-					<div class="text-[12px] text-fg-subtle">Once a day knock asks GitHub for the latest release. Nothing else is sent. knock never updates itself; use your package manager or the download page.</div>
+					<div class="text-[12px] text-fg-subtle">Once a day knock asks GitHub for the latest release. Nothing else is sent. On macOS and Windows knock can install signed updates when you confirm; on Linux, update through your package manager.</div>
 				</div>
 				<Switch checked={updates.mode === 'on'} onchange={(v) => updates.choose(v)} aria-label="Check for updates" />
 			</div>

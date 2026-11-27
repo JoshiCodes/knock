@@ -19,6 +19,8 @@
     "deep-link:default",
     "core:webview:allow-create-webview-window",
     "core:window:allow-set-title",
-    "notification:default"
+    "notification:default",
+    "updater:default",
+    "process:allow-restart"
   ]
 }

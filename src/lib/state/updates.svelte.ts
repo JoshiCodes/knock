@@ -1,6 +1,11 @@
 import { invoke } from '@tauri-apps/api/core';
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
 import { errorText } from '$lib/api';
+import { check as checkInstallable, type Update } from '@tauri-apps/plugin-updater';
+import { relaunch } from '@tauri-apps/plugin-process';
+
+/** macOS and Windows update themselves; Linux updates come from the package manager. */
+export const canSelfUpdate = /Mac|Win/.test(navigator.userAgent);
 
 export interface Release {
 	version: string;
@@ -38,6 +43,10 @@ class Updates {
 	checking = $state(false);
 	lastError = $state<string | null>(null);
 	askNow = $state(false);
+	/** Signed update package ready to install (macOS, Windows). */
+	installable = $state<Update | null>(null);
+	installing = $state(false);
+	progress = $state<number | null>(null);
 
 	start() {
 		if (this.mode === null) {
@@ -64,6 +73,7 @@ class Updates {
 			const skipped = get('knock.updates.skip');
 			if (r.newer && (manual || skipped !== r.version)) {
 				this.available = r;
+				if (canSelfUpdate) await this.findInstallable();
 				if (!manual) await this.notify(r);
 			}
 			return r;
@@ -72,6 +82,39 @@ class Updates {
 			return null;
 		} finally {
 			this.checking = false;
+		}
+	}
+
+	private async findInstallable() {
+		try {
+			this.installable = await checkInstallable();
+		} catch {
+			// No signed package for this platform (yet); the download link still works.
+			this.installable = null;
+		}
+	}
+
+	/** Downloads, verifies the signature, installs and restarts. */
+	async install() {
+		const u = this.installable;
+		if (!u) return;
+		this.installing = true;
+		this.progress = 0;
+		let total = 0;
+		let done = 0;
+		try {
+			await u.downloadAndInstall((ev) => {
+				if (ev.event === 'Started') total = ev.data.contentLength ?? 0;
+				else if (ev.event === 'Progress') {
+					done += ev.data.chunkLength;
+					this.progress = total ? Math.round((done / total) * 100) : null;
+				}
+			});
+			await relaunch();
+		} catch (e) {
+			this.lastError = `Update failed: ${errorText(e)}`;
+			this.installing = false;
+			this.progress = null;
 		}
 	}
 
