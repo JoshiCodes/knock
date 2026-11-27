@@ -794,3 +794,9 @@ pub async fn code_snippet(app: AppHandle, args: ScopeArgs, lang: knock_core::exp
     };
     Ok(knock_core::export::snippet(&p, lang))
 }
+
+/// Latest release on GitHub. Only called when the user opted in.
+#[tauri::command]
+pub async fn update_check() -> Res<knock_core::update::Release> {
+    knock_core::update::latest(env!("CARGO_PKG_VERSION")).await.map_err(errx)
+}

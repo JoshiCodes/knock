@@ -19,6 +19,7 @@ pub fn run() {
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             app.manage(state::AppState::new(dir)?);
@@ -70,6 +71,7 @@ pub fn run() {
             commands::path_params,
             commands::app_version,
             commands::write_text_file,
+            commands::update_check,
             commands::runner_run,
             commands::import_curl,
             commands::import_detect,

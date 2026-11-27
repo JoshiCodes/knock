@@ -10,6 +10,7 @@ pub mod prepare;
 pub mod run;
 pub mod runner;
 pub mod secrets;
+pub mod update;
 pub mod vars;
 pub mod ws;
 

@@ -5,6 +5,14 @@
 	import { ws } from '$lib/state/workspace.svelte';
 	import type { KeyValue } from '$lib/types';
 	import Mark from '$lib/ui/Mark.svelte';
+	import { updates } from '$lib/state/updates.svelte';
+
+	let checkResult = $state('');
+	async function checkNow() {
+		checkResult = '';
+		const r = await updates.check(true);
+		if (r) checkResult = r.newer ? `knock ${r.version} is available.` : `You have the latest version (${r.version || version}).`;
+	}
 
 	let globals = $state<KeyValue[]>([]);
 	let version = $state('');
@@ -74,6 +82,24 @@
 			</div>
 		</section>
 
+		<section class="flex flex-col gap-4">
+			<h2 class="k-label">Updates</h2>
+			<div class="flex items-center gap-4">
+				<div class="flex-1">
+					<div>Tell me about new versions</div>
+					<div class="text-[12px] text-fg-subtle">Once a day knock asks GitHub for the latest release. Nothing else is sent. knock never updates itself; use your package manager or the download page.</div>
+				</div>
+				<Switch checked={updates.mode === 'on'} onchange={(v) => updates.choose(v)} aria-label="Check for updates" />
+			</div>
+			<div class="flex items-center gap-3 text-[12px]">
+				<button class="rounded-sm border border-line px-3 py-1 hover:border-border-strong disabled:opacity-40" disabled={updates.checking} onclick={checkNow}>
+					{updates.checking ? 'Checking…' : 'Check now'}
+				</button>
+				{#if checkResult}<span class="text-fg-muted">{checkResult}</span>{/if}
+				{#if updates.lastError}<span class="text-delete">{updates.lastError}</span>{/if}
+			</div>
+		</section>
+
 		<section>
 			<h2 class="k-label mb-2">Global variables</h2>
 			<p class="mb-2 text-[12px] text-fg-subtle">Available in every collection, stored on this machine only. Anything defined in a collection wins.</p>
@@ -83,7 +109,7 @@
 		<section class="flex items-center gap-3 border-t border-line pt-6 text-fg-muted">
 			<Mark size={20} class="text-cyan [:root:not(.dark)_&]:text-cyan-deep" />
 			<span>knock {version}</span>
-			<span class="text-fg-subtle">MIT licensed. No telemetry, no account, no update checks.</span>
+			<span class="text-fg-subtle">MIT licensed. No telemetry, no account; update checks only if you turn them on.</span>
 		</section>
 	</div>
 </div>

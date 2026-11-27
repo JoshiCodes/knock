@@ -20,11 +20,14 @@
 	import type { TreeNode } from '$lib/types';
 	import { onDeepLink } from '$lib/deeplink';
 	import { openDocs } from '$lib/help';
+	import UpdateNotice from '$lib/views/UpdateNotice.svelte';
+	import { updates } from '$lib/state/updates.svelte';
 
 	let ready = $state(false);
 
 	onMount(() => {
 		ws.restore().finally(() => (ready = true));
+		updates.start();
 		const un = listen<{ collection: string; paths: string[] }>('collection-changed', (e) => {
 			ws.onDiskChange(e.payload.collection, e.payload.paths);
 		});
@@ -201,6 +204,7 @@
 					<Welcome />
 				{/if}
 			</div>
+			<UpdateNotice />
 		</main>
 	</div>
 </div>
