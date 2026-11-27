@@ -206,6 +206,47 @@
 		}
 	}
 
+	// Ctrl+C on a request puts a marker on the clipboard; copying anything else replaces it.
+	let copied: { col: string; id: string; marker: string } | null = null;
+	function copyNode(e: ClipboardEvent) {
+		const r = rows.find((x) => x.key === selected);
+		if (!r?.node || !e.clipboardData) return;
+		e.preventDefault();
+		if (r.node.node === 'folder') {
+			toast.info('Folders cannot be copied yet', { description: 'Copy the requests inside, or duplicate them from the menu.' });
+			return;
+		}
+		const marker = `knock:request ${r.col.id} ${r.node.id}`;
+		copied = { col: r.col.id, id: r.node.id, marker };
+		e.clipboardData.setData('text/plain', marker);
+		toast.success(`Copied "${r.node.name}"`, { description: 'Ctrl+V pastes it into the selected folder.' });
+	}
+
+	async function paste(e: ClipboardEvent) {
+		const text = e.clipboardData?.getData('text/plain') ?? '';
+		if (copied && text === copied.marker) {
+			e.preventDefault();
+			const src = copied;
+			const r = rows.find((x) => x.key === selected) ?? null;
+			const col = r?.col.id ?? src.col;
+			const folder = r ? folderOf(r) : '';
+			const srcFolder = src.id.includes('/') ? src.id.slice(0, src.id.lastIndexOf('/')) : '';
+			try {
+				let res;
+				if (col === src.col && folder === srcFolder) res = await api.duplicate(col, src.id);
+				else res = await api.requestCreate(col, folder, await api.requestGet(src.col, src.id));
+				ws.upsert(res.collection);
+				if (folder) toggle(`${col}:${folder}`, true);
+				await ws.openRequest(col, res.id, false);
+				selected = `${col}:${res.id}`;
+			} catch (err) {
+				toast.error('Could not paste the request', { description: errorText(err) });
+			}
+			return;
+		}
+		await pasteCurl(e);
+	}
+
 	/** Ctrl+V with a cURL command creates a request in the selected folder. */
 	async function pasteCurl(e: ClipboardEvent) {
 		const text = e.clipboardData?.getData('text/plain') ?? '';
@@ -444,7 +485,8 @@
 						aria-label="Collections"
 						onscroll={(e) => (scrollTop = (e.currentTarget as HTMLElement).scrollTop)}
 						onkeydown={keydown}
-						onpaste={pasteCurl}
+						oncopy={copyNode}
+						onpaste={paste}
 					>
 						<div style:height="{rows.length * ROW}px" class="relative">
 							{#each rows.slice(first, last) as r, i (r.key)}

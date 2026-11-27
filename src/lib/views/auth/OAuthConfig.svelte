@@ -135,6 +135,26 @@
 		return Object.keys(o).length ? o : undefined;
 	};
 
+	const PROMPTS: [string, string][] = [
+		['', 'Provider default'],
+		['login', 'login: ask for credentials again'],
+		['consent', 'consent: show the consent screen'],
+		['select_account', 'select_account: pick an account'],
+		['login consent', 'login consent: both'],
+		['none', 'none: silent, fail if interaction is needed']
+	];
+	let promptValue = $derived(((cfg.authorize_params as Record<string, string> | undefined)?.prompt ?? '').trim());
+	let promptUnsupported = $derived.by(() => {
+		const supported = discovered.prompt_values_supported as string[] | undefined;
+		return !!supported?.length && promptValue.split(/\s+/).some((p) => !supported.includes(p));
+	});
+	function setPrompt(v: string) {
+		const params = { ...((cfg.authorize_params as Record<string, string>) ?? {}) };
+		if (v) params.prompt = v;
+		else delete params.prompt;
+		set('authorize_params', Object.keys(params).length ? params : undefined);
+	}
+
 	let expiresIn = $derived(status?.token?.expires_at ? status.token.expires_at - Math.floor(Date.now() / 1000) : null);
 	let showAdvanced = $state(false);
 
@@ -258,6 +278,21 @@
 			{/if}
 		</div>
 	</div>
+
+	{#if grant === 'authorization_code'}
+		<div class="flex items-start gap-3">
+			{@render row('Prompt', 'Sent as prompt=')}
+			<div class="flex flex-col gap-1">
+				<select class="k-field !w-72 !border-line !bg-input !font-sans" value={promptValue} onchange={(e) => setPrompt((e.currentTarget as HTMLSelectElement).value)}>
+					{#each PROMPTS as [v, label]}<option value={v}>{label}</option>{/each}
+					{#if promptValue && !PROMPTS.some(([v]) => v === promptValue)}<option value={promptValue}>{promptValue}</option>{/if}
+				</select>
+				{#if promptValue && promptUnsupported}
+					<span class="text-[11.5px] text-post">The provider does not list {promptValue} in prompt_values_supported.</span>
+				{/if}
+			</div>
+		</div>
+	{/if}
 
 	{#if grant === 'password'}
 		{@render field('username', 'Username')}

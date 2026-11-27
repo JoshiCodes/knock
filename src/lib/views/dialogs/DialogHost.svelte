@@ -32,6 +32,23 @@
 		if (c?.kind === 'prompt') c.resolve(v);
 	}
 
+	// The modal focuses its first button (Cancel); move focus to the action instead.
+	$effect(() => {
+		if (d?.kind !== 'confirm') return;
+		const t = setTimeout(() => document.querySelector<HTMLElement>('[role="dialog"] [data-confirm]')?.focus(), 30);
+		return () => clearTimeout(t);
+	});
+
+	// Enter confirms, unless a button has focus (then the button decides). Capture
+	// phase, so the sidebar that opened the dialog does not see the key too.
+	function confirmKey(e: KeyboardEvent) {
+		if (d?.kind !== 'confirm' || e.key !== 'Enter' || e.isComposing) return;
+		if (document.activeElement instanceof HTMLButtonElement && document.activeElement.closest('[role="dialog"]')) return;
+		e.preventDefault();
+		e.stopPropagation();
+		finishConfirm(true);
+	}
+
 	async function pickFolder() {
 		const dir = await openDialog({ directory: true, title: 'Folder for the new collection' });
 		if (typeof dir === 'string') {
@@ -47,12 +64,14 @@
 	}
 </script>
 
+<svelte:window onkeydowncapture={confirmKey} />
+
 {#if d?.kind === 'confirm'}
 	<Modal {open} title={d.title} description={d.body} size="sm" onclose={() => finishConfirm(false)}>
 		{#snippet footer()}
 			<div class="flex w-full justify-end gap-2">
 				<Button variant="ghost" onclick={() => finishConfirm(false)}>Cancel</Button>
-				<Button variant={/delete|clear|discard/i.test(d.action) ? 'danger' : 'solid'} onclick={() => finishConfirm(true)}>{d.action}</Button>
+				<Button data-confirm variant={/delete|clear|discard/i.test(d.action) ? 'danger' : 'solid'} onclick={() => finishConfirm(true)}>{d.action}</Button>
 			</div>
 		{/snippet}
 	</Modal>
