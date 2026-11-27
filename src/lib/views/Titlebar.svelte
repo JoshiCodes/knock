@@ -4,7 +4,7 @@
 	import Mark from '$lib/ui/Mark.svelte';
 	import EnvSwitcher from './EnvSwitcher.svelte';
 	import { ws } from '$lib/state/workspace.svelte';
-	import { Kbd } from '@joshicodes/cock';
+	import { openDocs } from '$lib/help';
 
 	const win = getCurrentWindow();
 	let maximized = $state(false);
@@ -38,16 +38,17 @@
 		{/if}
 	</div>
 
-	<div class="flex flex-1 justify-center">
-		<button
-			class="flex h-7 w-full max-w-[420px] items-center gap-2 rounded border border-line bg-panel px-2.5 text-left text-fg-subtle hover:border-border-strong"
-			onclick={() => (ws.paletteOpen = true)}
-		>
-			<Icon name="search" size={13} />
-			<span class="flex-1 truncate">Find requests, environments, actions</span>
-			<Kbd>Ctrl K</Kbd>
-		</button>
-	</div>
+	<div class="flex-1"></div>
+
+	<button
+		class="flex h-7 items-center gap-2 rounded-sm px-2 text-fg-subtle hover:bg-hover hover:text-fg"
+		title="Find requests, environments and actions (Ctrl+K)"
+		onclick={() => (ws.paletteOpen = true)}
+	>
+		<Icon name="search" size={13} />
+		<span class="text-[12px]">Search</span>
+		<span class="mono text-[11px] text-fg-subtle/80">Ctrl K</span>
+	</button>
 
 	<div class="flex items-center">
 		<button
@@ -63,6 +64,13 @@
 			onclick={() => ws.setMask(!ws.maskSecrets)}
 		>
 			<Icon name={ws.maskSecrets ? 'eye-off' : 'eye'} />
+		</button>
+		<button
+			class="grid size-8 place-items-center text-fg-muted hover:text-fg"
+			title="Documentation (F1)"
+			onclick={() => openDocs()}
+		>
+			<Icon name="help" />
 		</button>
 		<button
 			class="grid size-8 place-items-center text-fg-muted hover:text-fg"

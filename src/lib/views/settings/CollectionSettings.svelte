@@ -88,13 +88,13 @@
 					<div class="mono text-[12px] text-fg-subtle">{root}/knock.yaml</div>
 				</div>
 				<button class="rounded px-3 py-1.5 text-fg-muted hover:text-fg" onclick={exportPostman}>Export as Postman</button>
-				<button class="rounded bg-accent px-4 py-1.5 font-bold text-accent-fg disabled:opacity-40 hover:bg-accent-hover" disabled={!dirty} onclick={save}>Save</button>
+				{#if dirty}<button class="rounded bg-accent px-4 py-1.5 font-bold text-accent-fg hover:bg-accent-hover" onclick={save} title="Save (Ctrl+S)">Save</button>{:else}<span class="px-4 py-1.5 text-fg-subtle">Saved</span>{/if}
 			</div>
 
 			<section>
 				<h2 class="k-label mb-2">Auth</h2>
 				<p class="mb-2 text-[12px] text-fg-subtle">Default for every request that inherits.</p>
-				<div class="rounded border border-line"><AuthPanel bind:auth={m.auth!} level="collection" {col} /></div>
+				<div class="-mx-3"><AuthPanel bind:auth={m.auth!} level="collection" {col} /></div>
 			</section>
 
 			<section>

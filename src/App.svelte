@@ -19,6 +19,7 @@
 	import { sendTab } from '$lib/send.svelte';
 	import type { TreeNode } from '$lib/types';
 	import { onDeepLink } from '$lib/deeplink';
+	import { openDocs } from '$lib/help';
 
 	let ready = $state(false);
 
@@ -51,6 +52,11 @@
 
 	function onKey(e: KeyboardEvent) {
 		const mod = e.ctrlKey || e.metaKey;
+		if (e.key === 'F1') {
+			e.preventDefault();
+			openDocs();
+			return;
+		}
 		if (!mod) {
 			if (e.key === 'F2' || e.key === 'Escape') return;
 			return;
@@ -130,7 +136,11 @@
 			{ id: 'a:import', label: 'Import from Postman, Bruno, Insomnia, OpenAPI or cURL…', group: 'Actions', onselect: () => dialogs.importer() },
 			{ id: 'a:layout', label: 'Toggle response below / beside', group: 'Actions', onselect: () => ws.setLayout(ws.layout === 'columns' ? 'rows' : 'columns') },
 			{ id: 'a:mask', label: ws.maskSecrets ? 'Show secrets' : 'Mask secrets', group: 'Actions', onselect: () => ws.setMask(!ws.maskSecrets) },
-			{ id: 'a:settings', label: 'Settings', group: 'Actions', onselect: () => ws.openSpecial('settings', null, null, 'Settings') }
+			{ id: 'a:settings', label: 'Settings', group: 'Actions', onselect: () => ws.openSpecial('settings', null, null, 'Settings') },
+			{ id: 'a:docs', label: 'Documentation', group: 'Help', hint: 'F1', keywords: ['help', 'docs', 'manual'], onselect: () => openDocs() },
+			{ id: 'a:docs-oauth', label: 'Documentation: OAuth 2.0 and OpenID Connect', group: 'Help', onselect: () => openDocs('oauth-2-0-and-openid-connect') },
+			{ id: 'a:docs-format', label: 'Documentation: collection format', group: 'Help', onselect: () => openDocs('collection-format') },
+			{ id: 'a:docs-keys', label: 'Documentation: keyboard shortcuts', group: 'Help', onselect: () => openDocs('keyboard-shortcuts') }
 		);
 		if (ws.focusCol) {
 			const col = ws.focusCol;

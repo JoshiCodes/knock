@@ -45,7 +45,7 @@
 		</div>
 	{/if}
 	{#if tab.diskChanged}
-		<div class="flex shrink-0 items-center gap-3 border-b border-line bg-post/10 px-3 py-1.5 text-[12px]">
+		<div class="flex shrink-0 items-center gap-3 border-b border-l-2 border-b-line border-l-post bg-post/8 px-3 py-1.5 text-[12px]">
 			<Icon name="alert" size={13} class="text-post" />
 			<span class="flex-1 text-fg">This file changed on disk while you had unsaved edits.</span>
 			<button class="text-accent hover:underline" onclick={reloadFromDisk}>Load the disk version</button>
@@ -53,7 +53,7 @@
 		</div>
 	{/if}
 	{#if tab.draft?.settings && !tab.draft.settings.verify_tls}
-		<div class="flex shrink-0 items-center gap-2 border-b border-line bg-delete/10 px-3 py-1 text-[12px] text-delete">
+		<div class="flex shrink-0 items-center gap-2 border-b border-l-2 border-b-line border-l-delete bg-delete/8 px-3 py-1 text-[12px] text-delete">
 			<Icon name="lock" size={12} />TLS verification is off for this request
 		</div>
 	{/if}

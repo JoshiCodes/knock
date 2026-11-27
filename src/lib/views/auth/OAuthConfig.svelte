@@ -164,7 +164,7 @@
 
 <div class="flex flex-col gap-4">
 	{#if grant === 'authorization_code'}
-		<div class="rounded border border-cyan-deep/60 bg-input px-3 py-2.5">
+		<div class="border-l-2 border-cyan bg-input/60 py-2.5 pl-4 pr-3 [:root:not(.dark)_&]:border-cyan-deep">
 			<div class="flex items-center gap-2">
 				<span class="k-label">Redirect URI</span>
 				<span class="flex-1"></span>

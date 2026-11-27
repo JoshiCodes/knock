@@ -62,12 +62,12 @@
 					<div class="mono text-[12px] text-fg-subtle">{id}/folder.yaml</div>
 				</div>
 				<button class="rounded px-3 py-1.5 text-fg-muted hover:text-fg" onclick={() => dialogs.runner(col, id)}>Run folder</button>
-				<button class="rounded bg-accent px-4 py-1.5 font-bold text-accent-fg disabled:opacity-40 hover:bg-accent-hover" disabled={!dirty} onclick={save}>Save</button>
+				{#if dirty}<button class="rounded bg-accent px-4 py-1.5 font-bold text-accent-fg hover:bg-accent-hover" onclick={save} title="Save (Ctrl+S)">Save</button>{:else}<span class="px-4 py-1.5 text-fg-subtle">Saved</span>{/if}
 			</div>
 			<section>
 				<h2 class="k-label mb-2">Auth</h2>
 				<p class="mb-2 text-[12px] text-fg-subtle">Requests in this folder that use "inherit" get this auth.</p>
-				<div class="rounded border border-line"><AuthPanel bind:auth={meta.auth!} level="folder" {col} /></div>
+				<div class="-mx-3"><AuthPanel bind:auth={meta.auth!} level="folder" {col} /></div>
 			</section>
 			<section>
 				<h2 class="k-label mb-2">Headers</h2>

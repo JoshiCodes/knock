@@ -108,7 +108,10 @@ class Workspace {
 	// ------------------------------------------------------------ collections
 
 	async restore() {
+		// Read everything first: opening a collection saves the (still empty) tab list.
 		const open: string[] = load('knock.open', []);
+		const savedTabs: { kind: TabKind; col: string | null; id: string | null }[] = load('knock.tabs', []);
+		const active = load<string | null>('knock.activeTab', null);
 		for (const root of open) {
 			try {
 				this.upsert(await api.collectionOpen(root));
@@ -116,12 +119,11 @@ class Workspace {
 				/* folder moved or deleted; it simply is not reopened */
 			}
 		}
-		const savedTabs: { kind: TabKind; col: string | null; id: string | null }[] = load('knock.tabs', []);
 		for (const t of savedTabs) {
 			if (t.kind === 'request' && t.col && t.id) await this.openRequest(t.col, t.id, false);
 		}
-		const active = load<string | null>('knock.activeTab', null);
 		if (active && this.tabs.some((t) => t.key === active)) this.activeKey = active;
+		this.persistOpen();
 	}
 
 	persistOpen() {

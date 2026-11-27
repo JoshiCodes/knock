@@ -90,7 +90,7 @@
 		</div>
 
 		{#if authHint}
-			<div class="flex shrink-0 items-start gap-2 border-b border-line bg-delete/8 px-3 py-2 text-[12px]">
+			<div class="flex shrink-0 items-start gap-2 border-b border-l-2 border-b-line border-l-delete bg-delete/8 px-3 py-2 text-[12px]">
 				<Icon name="lock" size={13} class="mt-0.5 text-delete" />
 				<div class="min-w-0 flex-1">
 					{#if out.auth.kind === 'none' || !out.auth.kind}

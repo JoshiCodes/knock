@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { DropdownMenu, MenuItem, MenuSeparator, Kbd } from '@joshicodes/cock';
+	import { DropdownMenu, MenuItem, MenuSeparator } from '@joshicodes/cock';
+	import Mark from '$lib/ui/Mark.svelte';
 	import CodeEditor from '$lib/editor/CodeEditor.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { METHODS, methodColor, mergeQuery, parseQuery, pathParamNames } from '$lib/request';
@@ -94,9 +95,9 @@
 				Cancel
 			</button>
 		{:else}
-			<button class="flex h-8 items-center gap-2 rounded bg-accent px-4 font-bold text-accent-fg hover:bg-accent-hover" onclick={() => sendTab(tab)} title="Send (Ctrl+Enter)">
+			<button class="flex h-8 items-center gap-2 rounded bg-accent pl-3 pr-4 font-bold text-accent-fg hover:bg-accent-hover" onclick={() => sendTab(tab)} title="Send (Ctrl+Enter)">
+				<Mark size={15} />
 				Send
-				<Kbd class="!border-accent-fg/25 !bg-transparent !text-accent-fg/80">Ctrl ⏎</Kbd>
 			</button>
 		{/if}
 	{/if}

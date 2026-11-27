@@ -45,7 +45,7 @@
 	--ck-warning: #9a5b00;
 	--ck-font-sans: 'Space Grotesk', system-ui, sans-serif;
 	--ck-font-mono: 'JetBrains Mono', ui-monospace, monospace;
-	--ck-radius-scale: 0.75;
+	--ck-radius-scale: 0.5;
 }
 
 .dark,

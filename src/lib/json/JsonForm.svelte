@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ContextMenu, MenuItem, MenuSeparator, Popover, Switch, toast } from '@joshicodes/cock';
+	import { ContextMenu, DropdownMenu, MenuItem, MenuSeparator, Popover, Switch, toast } from '@joshicodes/cock';
 	import Icon from '$lib/ui/Icon.svelte';
 	import VarInput from '$lib/ui/VarInput.svelte';
 	import { dialogs } from '$lib/state/dialogs.svelte';
@@ -193,6 +193,18 @@
 	}
 
 	let menuRow = $state<Row | null>(null);
+
+	const KEY_W = 230;
+	// Type glyphs use the code view's syntax colours, so form and code read alike.
+	const GLYPH: Record<Kind, { g: string; cls: string }> = {
+		string: { g: '"', cls: 'text-ok' },
+		number: { g: '#', cls: 'text-post' },
+		boolean: { g: '?', cls: 'text-put' },
+		null: { g: '∅', cls: 'text-put' },
+		object: { g: '{}', cls: 'text-soft' },
+		array: { g: '[]', cls: 'text-soft' },
+		variable: { g: '{{}}', cls: 'text-get' }
+	};
 	let popoverOpen = $state<Record<number, boolean>>({});
 </script>
 
@@ -221,8 +233,7 @@
 						role="treeitem"
 						aria-selected="false"
 						tabindex="-1"
-						class="group relative flex min-h-[30px] items-center gap-1 pr-2 hover:bg-hover/40 {dropTarget?.id === n.id ? (dropTarget.after ? 'shadow-[inset_0_-2px_0_var(--knock-cyan)]' : 'shadow-[inset_0_2px_0_var(--knock-cyan)]') : ''}"
-						style:padding-left="{6 + r.depth * 18}px"
+						class="group relative flex min-h-[30px] items-center gap-1.5 pr-2 hover:bg-hover/40 {dropTarget?.id === n.id ? (dropTarget.after ? 'shadow-[inset_0_-2px_0_var(--knock-cyan)]' : 'shadow-[inset_0_2px_0_var(--knock-cyan)]') : ''}"
 						use:focusKey={n.id}
 						oncontextmenu={() => (menuRow = r)}
 						ondragover={(e) => {
@@ -235,41 +246,40 @@
 							e.preventDefault();
 							onDrop(r);
 						}}
-					>
-						{#if r.parent}
-							<span
-								class="grid w-3.5 cursor-grab place-items-center text-fg-subtle opacity-0 group-hover:opacity-100"
-								draggable="true"
-								role="button"
-								tabindex="-1"
-								title="Drag to reorder"
-								ondragstart={() => (drag = r)}
-								ondragend={() => {
-									drag = null;
-									dropTarget = null;
-								}}><Icon name="grip" size={12} /></span
-							>
-						{:else}
-							<span class="w-3.5"></span>
-						{/if}
-						{#if isContainer}
-							<button
-								class="grid size-4 place-items-center text-fg-subtle hover:text-fg"
-								onclick={() => {
-									if (collapsed.has(n.id)) collapsed.delete(n.id);
-									else collapsed.add(n.id);
-									collapsed = new Set(collapsed);
-								}}
-								aria-label={collapsed.has(n.id) ? 'Expand' : 'Collapse'}
-							>
-								<Icon name={collapsed.has(n.id) ? 'chevron-right' : 'chevron-down'} size={12} />
-							</button>
-						{:else}
-							<span class="w-4"></span>
-						{/if}
-
-						<!-- key -->
-						<div class="flex w-[34%] min-w-[90px] max-w-[300px] shrink-0 items-center">
+						>
+						<!-- Key column: fixed width; the nesting lives inside it so types and values line up. -->
+						<div class="flex shrink-0 items-center" style:width="{KEY_W}px" style:padding-left="{4 + r.depth * 16}px">
+							{#if r.parent}
+								<span
+									class="grid w-3.5 shrink-0 cursor-grab place-items-center text-fg-subtle opacity-0 group-hover:opacity-100"
+									draggable="true"
+									role="button"
+									tabindex="-1"
+									title="Drag to reorder"
+									ondragstart={() => (drag = r)}
+									ondragend={() => {
+										drag = null;
+										dropTarget = null;
+									}}><Icon name="grip" size={12} /></span
+								>
+							{:else}
+								<span class="w-3.5 shrink-0"></span>
+							{/if}
+							{#if isContainer}
+								<button
+									class="grid size-4 shrink-0 place-items-center text-fg-subtle hover:text-fg"
+									onclick={() => {
+										if (collapsed.has(n.id)) collapsed.delete(n.id);
+										else collapsed.add(n.id);
+										collapsed = new Set(collapsed);
+									}}
+									aria-label={collapsed.has(n.id) ? 'Expand' : 'Collapse'}
+								>
+									<Icon name={collapsed.has(n.id) ? 'chevron-right' : 'chevron-down'} size={12} />
+								</button>
+							{:else}
+								<span class="w-4 shrink-0"></span>
+							{/if}
 							{#if r.entry}
 								<VarInput
 									value={r.entry.key}
@@ -288,14 +298,21 @@
 							{/if}
 						</div>
 
-						<select
-							class="k-field mono !w-[86px] shrink-0 !px-1 text-[11.5px] !text-fg-muted"
-							value={n.kind}
-							onchange={(e) => setKind(r, (e.currentTarget as HTMLSelectElement).value as Kind)}
-							title="Type"
-						>
-							{#each KINDS as k}<option value={k}>{k}</option>{/each}
-						</select>
+						<DropdownMenu label="Type" placement="bottom-start">
+							{#snippet trigger(attrs)}
+								<button
+									{...attrs}
+									class="mono grid h-6 w-9 shrink-0 place-items-center rounded-sm border border-transparent text-[12px] font-bold {GLYPH[n.kind].cls} hover:border-line hover:bg-input"
+									title="{n.kind}, click to change"
+								>{GLYPH[n.kind].g}</button>
+							{/snippet}
+							{#each KINDS as k}
+								<MenuItem onselect={() => setKind(r, k)}>
+									{#snippet icon()}<span class="mono w-6 text-center text-[12px] font-bold {GLYPH[k].cls}">{GLYPH[k].g}</span>{/snippet}
+									{k}
+								</MenuItem>
+							{/each}
+						</DropdownMenu>
 
 						<!-- value -->
 						<div class="flex min-w-0 flex-1 items-center gap-1">
@@ -394,7 +411,7 @@
 							<span class="shrink-0 text-[11px] text-delete" title={errs.join('\n')}><Icon name="alert" size={12} /></span>
 						{/if}
 
-						<div class="flex shrink-0 items-center opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
+						<div class="pointer-events-none absolute right-1 top-1/2 flex -translate-y-1/2 items-center rounded-sm bg-panel opacity-0 shadow-[-14px_0_12px_var(--k-panel)] group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
 							{#if isContainer}
 								<button class="grid size-6 place-items-center rounded text-fg-subtle hover:bg-hover hover:text-fg" title={n.kind === 'object' ? 'Add field' : 'Add item'} onclick={() => addChild(r)}>
 									<Icon name="plus" size={12} />
@@ -415,7 +432,7 @@
 						</div>
 					</div>
 					{#if isContainer && !collapsed.has(n.id) && n.kind === 'object' && ctx && suggestions(r).length}
-						<div class="flex flex-wrap items-center gap-1 py-1" style:padding-left="{6 + (r.depth + 1) * 18 + 36}px">
+						<div class="flex flex-wrap items-center gap-1 py-1" style:padding-left="{KEY_W + 50}px">
 							<span class="text-[11px] text-fg-subtle">Schema:</span>
 							{#each suggestions(r) as key}
 								{@const req = ctx.resolve(r.schema)?.required?.includes(key)}
