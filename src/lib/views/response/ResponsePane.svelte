@@ -36,6 +36,13 @@
 	let assertsTotal = $derived(out?.asserts.length ?? 0);
 	let authHint = $derived(resp && (resp.status === 401 || resp.status === 403) && out?.auth);
 
+	async function copyBody() {
+		await loadBody(tab);
+		const text = tab.result?.bodyText ?? '';
+		await navigator.clipboard.writeText(text);
+		toast.success('Body copied');
+	}
+
 	async function saveBody() {
 		const id = tab.result?.result.body_id;
 		if (!id) return;
@@ -85,6 +92,7 @@
 			{/if}
 			<span class="flex-1"></span>
 			{#if resp}
+				<button class="grid size-7 place-items-center rounded text-fg-muted hover:bg-hover hover:text-fg" title="Copy body" onclick={copyBody}><Icon name="copy" /></button>
 				<button class="grid size-7 place-items-center rounded text-fg-muted hover:bg-hover hover:text-fg" title="Save body to file" onclick={saveBody}><Icon name="download" /></button>
 			{/if}
 		</div>

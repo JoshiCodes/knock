@@ -2,6 +2,11 @@
 	import Icon from '$lib/ui/Icon.svelte';
 	import { ws, type Tab } from '$lib/state/workspace.svelte';
 	import { methodColor } from '$lib/request';
+	import { ContextMenu, MenuItem, MenuSeparator } from '@joshicodes/cock';
+	import { copyAsCurl } from '$lib/copycurl';
+	import { ui } from '$lib/state/ui.svelte';
+
+	let menuTab = $state<Tab | null>(null);
 
 	let dragFrom = $state<number | null>(null);
 	let dragOver = $state<number | null>(null);
@@ -22,7 +27,8 @@
 	};
 </script>
 
-<div class="flex h-9 shrink-0 items-stretch border-b border-line bg-sidebar">
+<ContextMenu label="Tab actions" class="flex h-9 shrink-0 items-stretch border-b border-line bg-sidebar">
+	{#snippet children()}
 	<div class="k-scroll flex min-w-0 flex-1 items-stretch overflow-y-hidden [scrollbar-width:none]" role="tablist">
 		{#each ws.tabs as t, i (t.key)}
 			{@const active = t.key === ws.activeKey}
@@ -35,6 +41,7 @@
 				class="group relative flex max-w-[220px] shrink-0 items-center gap-1.5 border-r border-line pl-3 pr-1.5 {active ? 'bg-panel text-strong' : 'text-fg-muted hover:bg-hover/40'} {dragOver === i ? 'shadow-[inset_2px_0_0_var(--knock-cyan)]' : ''}"
 				onclick={() => ws.activate(t.key)}
 				ondblclick={() => ws.pin(t.key)}
+				oncontextmenu={() => (menuTab = t)}
 				onauxclick={(e) => {
 					if (e.button === 1) ws.closeTab(t.key);
 				}}
@@ -84,4 +91,22 @@
 	<button class="grid w-9 shrink-0 place-items-center text-fg-muted hover:bg-hover/40 hover:text-fg" title="New request (Ctrl+T)" onclick={() => ws.newScratch()}>
 		<Icon name="plus" />
 	</button>
-</div>
+	{/snippet}
+	{#snippet menu()}
+		{#if menuTab}
+			{@const t = menuTab}
+			<MenuItem onselect={() => ws.closeTab(t.key)} hint="Ctrl+W">Close</MenuItem>
+			<MenuItem onselect={() => ws.closeOthers(t.key)}>Close others</MenuItem>
+			<MenuItem onselect={() => ws.closeOthers(t.key, true)}>Close to the right</MenuItem>
+			<MenuItem onselect={() => ws.closeOthers('')}>Close all</MenuItem>
+			{#if t.kind === 'request'}
+				<MenuSeparator />
+				<MenuItem onselect={() => ws.duplicateTab(t.key)}>Duplicate</MenuItem>
+				<MenuItem onselect={() => copyAsCurl(t)} hint="Ctrl+Shift+C">Copy as cURL</MenuItem>
+				{#if t.id && t.col}
+					<MenuItem onselect={() => (ui.revealRequest = `${t.col}:${t.id}`)}>Show in sidebar</MenuItem>
+				{/if}
+			{/if}
+		{/if}
+	{/snippet}
+</ContextMenu>

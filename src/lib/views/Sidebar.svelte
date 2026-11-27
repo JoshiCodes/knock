@@ -30,6 +30,28 @@
 		}
 	});
 
+	// "Show in sidebar" from a tab: open the folders above it and select it.
+	$effect(() => {
+		const target = ui.revealRequest;
+		if (!target) return;
+		const [col, ...rest] = target.split(':');
+		const id = rest.join(':');
+		const next = new Set(expanded);
+		next.delete(`closed:${col}`);
+		const segs = id.split('/');
+		for (let i = 1; i < segs.length; i++) next.add(`${col}:${segs.slice(0, i).join('/')}`);
+		expanded = next;
+		persistExpanded();
+		panel = 'tree';
+		filter = '';
+		selected = target;
+		ui.revealRequest = null;
+		queueMicrotask(() => {
+			const i = rows.findIndex((r) => r.key === target);
+			if (i >= 0) ensureVisible(i);
+		});
+	});
+
 	function persistExpanded() {
 		localStorage.setItem('knock.expanded', JSON.stringify([...expanded]));
 	}

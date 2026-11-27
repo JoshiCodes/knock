@@ -22,17 +22,24 @@
 	import { openDocs } from '$lib/help';
 	import UpdateNotice from '$lib/views/UpdateNotice.svelte';
 	import { updates } from '$lib/state/updates.svelte';
+	import { copyAsCurl } from '$lib/copycurl';
 
 	let ready = $state(false);
 
 	onMount(() => {
 		ws.restore().finally(() => (ready = true));
 		updates.start();
+		// Keep unsaved drafts safe across restarts and crashes.
+		const draftTimer = setInterval(() => ready && ws.persistDrafts(), 4000);
+		const saveDrafts = () => ws.persistDrafts();
+		window.addEventListener('beforeunload', saveDrafts);
 		const un = listen<{ collection: string; paths: string[] }>('collection-changed', (e) => {
 			ws.onDiskChange(e.payload.collection, e.payload.paths);
 		});
 		const unLink = onDeepLink();
 		return () => {
+			clearInterval(draftTimer);
+			window.removeEventListener('beforeunload', saveDrafts);
 			un.then((f) => f());
 			unLink.then((f) => f?.());
 		};
@@ -93,6 +100,9 @@
 		} else if (k === 'p' || (k === 'f' && e.shiftKey)) {
 			e.preventDefault();
 			ui.sidebarFilterRequest += 1;
+		} else if (k === 'c' && e.shiftKey) {
+			e.preventDefault();
+			copyAsCurl();
 		} else if (k === 'j' && e.shiftKey) {
 			e.preventDefault();
 			ui.toggleJsonModeRequest += 1;
