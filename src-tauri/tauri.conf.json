@@ -30,12 +30,20 @@
   },
   "plugins": {
     "deep-link": {
-      "desktop": { "schemes": ["knock"] }
+      "desktop": {
+        "schemes": [
+          "knock"
+        ]
+      }
     }
   },
   "bundle": {
     "active": true,
-    "targets": ["deb", "rpm", "appimage"],
+    "targets": [
+      "deb",
+      "rpm",
+      "appimage"
+    ],
     "category": "DeveloperTool",
     "shortDescription": "API client for REST, GraphQL and WebSocket",
     "longDescription": "knock is an offline desktop API client that stores collections as plain YAML files.",
@@ -48,8 +56,25 @@
       "icons/icon.ico"
     ],
     "linux": {
-      "deb": { "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0"] },
-      "rpm": { "depends": ["webkit2gtk4.1"] }
+      "deb": {
+        "depends": [
+          "libwebkit2gtk-4.1-0",
+          "libgtk-3-0"
+        ],
+        "desktopTemplate": "../packaging/linux/knock.desktop.hbs",
+        "files": {
+          "/usr/bin/knock": "../target/release/knock"
+        }
+      },
+      "rpm": {
+        "depends": [
+          "webkit2gtk4.1"
+        ],
+        "desktopTemplate": "../packaging/linux/knock.desktop.hbs",
+        "files": {
+          "/usr/bin/knock": "../target/release/knock"
+        }
+      }
     }
   }
 }

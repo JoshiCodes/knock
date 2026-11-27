@@ -1,0 +1,19 @@
+headers {
+  X-Client: knock-fixture
+}
+
+auth {
+  mode: bearer
+}
+
+auth:bearer {
+  token: {{apiToken}}
+}
+
+script:pre-request {
+  req.setHeader("X-Request-Id", Date.now().toString());
+}
+
+docs {
+  Internal shop API used by the storefront.
+}

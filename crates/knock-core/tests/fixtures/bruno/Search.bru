@@ -1,0 +1,23 @@
+meta {
+  name: Search
+  type: graphql
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: inherit
+}
+
+body:graphql {
+  query Search($q: String!) {
+    products(query: $q) { id name }
+  }
+}
+
+body:graphql:vars {
+  {
+    "q": "chair"
+  }
+}

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=knock
+GenericName=API Client
+Comment=Send HTTP, GraphQL and WebSocket requests
+Exec=knock-app %u
+Icon=knock
+Terminal=false
+Categories=Development;Network;
+Keywords=api;http;rest;graphql;websocket;oauth;postman;bruno;
+MimeType=x-scheme-handler/knock;
+StartupWMClass=knock-app
+StartupNotify=true

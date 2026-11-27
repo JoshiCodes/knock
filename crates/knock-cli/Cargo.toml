@@ -1,0 +1,21 @@
+[package]
+name = "knock-cli"
+description = "Command line runner for knock collections"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "knock"
+path = "src/main.rs"
+
+[dependencies]
+knock-core.workspace = true
+anyhow.workspace = true
+serde_json.workspace = true
+indexmap.workspace = true
+tokio.workspace = true
+futures-util = "0.3"
+clap = { version = "4.6", features = ["derive"] }
+open = "5"
+owo-colors = { version = "4", features = ["supports-colors"] }

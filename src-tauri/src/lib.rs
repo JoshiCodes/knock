@@ -3,6 +3,7 @@ mod db;
 mod oauth;
 mod state;
 mod watch;
+mod ws;
 
 use tauri::Manager;
 
@@ -22,6 +23,7 @@ pub fn run() {
             let dir = app.path().app_data_dir()?;
             app.manage(state::AppState::new(dir)?);
             app.manage(oauth::OauthState::default());
+            app.manage(ws::WsState::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -67,11 +69,24 @@ pub fn run() {
             commands::setting_set,
             commands::path_params,
             commands::app_version,
+            commands::write_text_file,
+            commands::runner_run,
+            commands::import_curl,
+            commands::import_detect,
+            commands::import_source,
+            commands::import_text,
+            commands::import_environment,
+            commands::export_postman,
+            commands::code_snippet,
             oauth::oauth_status,
             oauth::oauth_run,
             oauth::oauth_callback,
             oauth::oauth_deep_link,
             oauth::oauth_cancel,
+            ws::ws_connect,
+            ws::ws_send,
+            ws::ws_ping,
+            ws::ws_close,
         ])
         .run(tauri::generate_context!())
         .expect("error while running knock");

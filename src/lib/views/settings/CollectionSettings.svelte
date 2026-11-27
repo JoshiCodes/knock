@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { plain } from '$lib/plain.svelte';
 	import { toast, Switch } from '@joshicodes/cock';
-	import { open as openDialog } from '@tauri-apps/plugin-dialog';
+	import { open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialog';
+	import { invoke } from '@tauri-apps/api/core';
 	import KeyValueTable from '$lib/ui/KeyValueTable.svelte';
 	import AuthPanel from '$lib/views/auth/AuthPanel.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
@@ -54,6 +55,17 @@
 		return p.startsWith(root + '/') ? p.slice(root.length + 1) : p;
 	}
 
+	async function exportPostman() {
+		const path = await saveDialog({ defaultPath: `${m?.name ?? 'collection'}.postman_collection.json` });
+		if (!path) return;
+		try {
+			await invoke('export_postman', { col, path });
+			toast.success('Exported', { description: 'Secrets stay as {{secret.…}} placeholders.' });
+		} catch (e) {
+			toast.error('Export failed', { description: errorText(e) });
+		}
+	}
+
 	function onKey(e: KeyboardEvent) {
 		if ((e.ctrlKey || e.metaKey) && e.key === 's') {
 			e.preventDefault();
@@ -75,6 +87,7 @@
 					<input class="-ml-1 w-full rounded bg-transparent px-1 text-[20px] font-bold text-strong outline-none hover:bg-input focus:bg-input" bind:value={m.name} />
 					<div class="mono text-[12px] text-fg-subtle">{root}/knock.yaml</div>
 				</div>
+				<button class="rounded px-3 py-1.5 text-fg-muted hover:text-fg" onclick={exportPostman}>Export as Postman</button>
 				<button class="rounded bg-accent px-4 py-1.5 font-bold text-accent-fg disabled:opacity-40" disabled={!dirty} onclick={save}>Save</button>
 			</div>
 

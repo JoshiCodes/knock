@@ -621,3 +621,179 @@ pub fn path_params(url: String) -> Vec<String> {
 pub fn app_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
+
+#[tauri::command]
+pub fn write_text_file(path: String, text: String) -> Res<()> {
+    std::fs::write(&path, text).map_err(err)
+}
+
+#[derive(Serialize)]
+pub struct RunResult {
+    pub report: knock_core::runner::RunReport,
+    pub json: String,
+    pub junit: String,
+}
+
+#[tauri::command]
+pub async fn runner_run(
+    app: AppHandle,
+    col: String,
+    folder: String,
+    env: Option<String>,
+    bail: bool,
+    delay_ms: u64,
+) -> Res<RunResult> {
+    use tauri::Emitter;
+    let state = app.state::<AppState>();
+    let c = state.collection(&col).map_err(errx)?;
+    let file = env.as_deref().map(|e| c.secrets_file(e).unwrap_or_default()).unwrap_or_default();
+    let secrets = Arc::new(SecretStore::new(&c.manifest.id, env.as_deref(), file.vars, true));
+    let oauth = Arc::new(crate::oauth::TokenLookup::new(&app, &c, env.as_deref()));
+    let host = crate::oauth::Host::new(app.clone(), Some(col.clone()), env.clone());
+    let engine = state.engine.clone();
+    let opts = knock_core::runner::RunOptions {
+        env: env.clone(),
+        bail,
+        delay_ms,
+        globals: db::globals_load(&state.db.lock().unwrap()).unwrap_or_default(),
+        runtime: state.runtime_vars(&col),
+    };
+    let deps = knock_core::runner::RunDeps { engine: &engine, secrets, oauth: Some(oauth), host: Some(&host) };
+    let report = knock_core::runner::run(&c, &folder, &opts, &deps, |done, total, item| {
+        let _ = app.emit("run-progress", (done, total, item));
+    })
+    .await;
+    for (k, v) in &report.runtime {
+        state.set_runtime(&col, k, Some(v.clone()), false);
+    }
+    let json = state.engine.save_jar(&col);
+    let _ = db::jar_save(&state.db.lock().unwrap(), &col, &json);
+    Ok(RunResult { json: knock_core::runner::to_json(&report), junit: knock_core::runner::to_junit(&report), report })
+}
+
+// ---------------------------------------------------------------- import / export
+
+use knock_core::import::{self as importer, ImportReport, Kind as ImportKind};
+
+#[tauri::command]
+pub fn import_curl(text: String) -> Res<Request> {
+    importer::parse_curl(&text).map_err(errx)
+}
+
+#[tauri::command]
+pub fn import_detect(text: String) -> Option<ImportKind> {
+    importer::detect(&text)
+}
+
+/// Imports a file or folder (Bruno) into a new collection at `dest` and opens it.
+#[tauri::command]
+pub fn import_source(app: AppHandle, state: State<'_, AppState>, source: String, dest: String) -> Res<(ImportReport, CollectionView)> {
+    let src = PathBuf::from(&source);
+    let dest_path = PathBuf::from(&dest);
+    let report = if src.is_dir() {
+        if !src.join("bruno.json").exists() {
+            return Err("this folder is not a Bruno collection (no bruno.json)".into());
+        }
+        importer::import_bruno(&src, &dest_path).map_err(errx)?
+    } else {
+        let text = std::fs::read_to_string(&src).map_err(|e| format!("{source}: {e}"))?;
+        import_text_into(&text, &dest_path)?
+    };
+    let c = Collection::open(&report.collection_root).map_err(errx)?;
+    let view = register(&app, &state, c)?;
+    Ok((report, view))
+}
+
+#[tauri::command]
+pub fn import_text(app: AppHandle, state: State<'_, AppState>, text: String, dest: String) -> Res<(ImportReport, CollectionView)> {
+    let report = import_text_into(&text, &PathBuf::from(&dest))?;
+    let c = Collection::open(&report.collection_root).map_err(errx)?;
+    let view = register(&app, &state, c)?;
+    Ok((report, view))
+}
+
+fn import_text_into(text: &str, dest: &std::path::Path) -> Res<ImportReport> {
+    match importer::detect(text) {
+        Some(ImportKind::PostmanCollection) => importer::import_postman(text, dest).map_err(errx),
+        Some(ImportKind::Insomnia) => importer::import_insomnia(text, dest).map_err(errx),
+        Some(ImportKind::Openapi) => importer::import_openapi(text, dest).map_err(errx),
+        Some(ImportKind::Curl) => {
+            let mut req = importer::parse_curl(text).map_err(errx)?;
+            let name = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Imported".into());
+            let c = Collection::create(dest, &name).map_err(errx)?;
+            // Credentials from the command go to the gitignored secrets file, not the request.
+            let mut store = IndexMap::new();
+            importer::externalize_secrets(&mut req.auth, "curl", &mut store);
+            if !store.is_empty() {
+                let mut f = c.secrets_file("local").unwrap_or_default();
+                f.vars.extend(store);
+                c.save_secrets_file("local", &f).map_err(errx)?;
+            }
+            c.create_request("", &req).map_err(errx)?;
+            Ok(ImportReport { collection_root: c.root.clone(), requests: 1, ..Default::default() })
+        }
+        Some(ImportKind::PostmanEnvironment) => Err("this is a Postman environment. Open the collection first, then import the environment from its Environments tab".into()),
+        None => Err("could not recognise the format. knock imports Postman, Bruno, Insomnia, OpenAPI/Swagger and cURL".into()),
+    }
+}
+
+#[tauri::command]
+pub fn import_environment(state: State<'_, AppState>, col: String, source: String) -> Res<CollectionView> {
+    let text = std::fs::read_to_string(&source).map_err(|e| format!("{source}: {e}"))?;
+    let root = state.with_collection(&col, |c| Ok(c.root.clone())).map_err(errx)?;
+    importer::import_postman_environment(&text, &root).map_err(errx)?;
+    after_edit(&state, &col)
+}
+
+#[tauri::command]
+pub fn export_postman(state: State<'_, AppState>, col: String, path: String) -> Res<()> {
+    let json = state.with_collection(&col, knock_core::export::export_postman).map_err(errx)?;
+    std::fs::write(&path, json).map_err(err)
+}
+
+/// Code for the request. `resolve` fills in variables (secrets stay masked);
+/// otherwise `{{placeholders}}` are kept as written.
+#[tauri::command]
+pub async fn code_snippet(app: AppHandle, args: ScopeArgs, lang: knock_core::export::Lang, resolve: bool) -> Res<String> {
+    use knock_core::prepare::{Prepared, PreparedBody};
+    let state = app.state::<AppState>();
+    let p = if resolve {
+        let ctx = build_context(&app, &state, &args).map_err(errx)?;
+        let mut p = knock_core::prepare::prepare(&args.request, &ctx).map_err(errx)?;
+        // Stored tokens only; generating code never starts a login.
+        let host = crate::oauth::Host::preview(app.clone(), args.col.clone(), args.env.clone());
+        knock_core::auth::apply(&ctx.auth, &mut p, &ctx.resolver, Some(&host), false, &ctx.root).await;
+        let mask = |s: &str| ctx.resolver.mask(s);
+        p.url = mask(&p.url);
+        p.headers = p.headers.into_iter().map(|(k, v)| (k, mask(&v))).collect();
+        if let PreparedBody::Bytes { data, preview } = &p.body {
+            let text = mask(&String::from_utf8_lossy(data));
+            p.body = PreparedBody::Bytes { data: text.clone().into_bytes(), preview: preview.clone() };
+        }
+        p
+    } else {
+        let r = &args.request;
+        let body = match r.body.kind {
+            BodyType::None => PreparedBody::None,
+            BodyType::FormUrlencoded => {
+                let s = r.body.form.iter().filter(|f| f.enabled).map(|f| format!("{}={}", f.name, f.value)).collect::<Vec<_>>().join("&");
+                PreparedBody::Bytes { preview: s.clone(), data: s.into_bytes() }
+            }
+            _ => PreparedBody::Bytes { preview: r.body.content.clone(), data: r.body.content.clone().into_bytes() },
+        };
+        let mut headers: Vec<(String, String)> = r.headers.iter().filter(|h| h.enabled).map(|h| (h.name.clone(), h.value.clone())).collect();
+        if r.body.kind == BodyType::Json && !headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("content-type")) {
+            headers.push(("Content-Type".into(), "application/json".into()));
+        }
+        Prepared {
+            method: r.method().to_string(),
+            url: r.url.clone(),
+            headers,
+            body,
+            settings: r.settings.clone(),
+            missing: vec![],
+            cycles: vec![],
+        }
+    };
+    Ok(knock_core::export::snippet(&p, lang))
+}

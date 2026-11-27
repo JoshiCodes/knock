@@ -235,6 +235,10 @@ pub fn prepare(req: &Request, ctx: &RequestContext) -> Result<Prepared> {
     }
 
     let mut url = res(req.url.trim());
+    if let Some(start) = url.find("{{") {
+        let name = url[start + 2..].split("}}").next().unwrap_or("").trim().to_string();
+        bail!("the URL uses {{{{{name}}}}}, which is not defined in any scope. Pick an environment or define the variable");
+    }
     let path_params: IndexMap<String, String> =
         req.params.path.iter().map(|(k, v)| (k.clone(), res(v))).collect();
     url = substitute_path_params(&url, &path_params);

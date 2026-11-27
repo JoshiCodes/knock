@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { plain } from '$lib/plain.svelte';
 	import { toast, Switch, ColorPicker, Popover } from '@joshicodes/cock';
+	import { invoke } from '@tauri-apps/api/core';
+	import { open as openDialog } from '@tauri-apps/plugin-dialog';
 	import Icon from '$lib/ui/Icon.svelte';
 	import VarInput from '$lib/ui/VarInput.svelte';
 	import { api, errorText } from '$lib/api';
@@ -99,6 +101,17 @@
 		env = collection?.environments.find((e) => e.id !== env)?.id ?? null;
 	}
 
+	async function importEnv() {
+		const p = await openDialog({ title: 'Postman environment', filters: [{ name: 'JSON', extensions: ['json'] }] });
+		if (typeof p !== 'string') return;
+		try {
+			ws.upsert(await invoke('import_environment', { col, source: p }));
+			toast.success('Environment imported', { description: 'Secret values went to the gitignored secrets file.' });
+		} catch (e) {
+			toast.error('Import failed', { description: errorText(e) });
+		}
+	}
+
 	function onKey(e: KeyboardEvent) {
 		if ((e.ctrlKey || e.metaKey) && e.key === 's') {
 			e.preventDefault();
@@ -126,6 +139,7 @@
 			{/each}
 		</div>
 		<button class="flex items-center gap-2 border-t border-line px-3 py-2 text-accent hover:bg-hover/50" onclick={create}><Icon name="plus" size={12} />New environment</button>
+		<button class="flex items-center gap-2 border-t border-line px-3 py-2 text-fg-muted hover:bg-hover/50 hover:text-fg" onclick={importEnv}><Icon name="download" size={12} />Import Postman environment</button>
 	</aside>
 
 	<div class="k-scroll min-w-0 flex-1">

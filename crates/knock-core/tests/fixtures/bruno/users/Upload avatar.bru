@@ -1,0 +1,17 @@
+meta {
+  name: Upload avatar
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{baseUrl}}/users/me/avatar
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  file: @file(avatars/me.png)
+  kind: profile
+  ~note: old
+}
