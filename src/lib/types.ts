@@ -146,6 +146,7 @@ export interface FolderMeta {
 	auth?: Auth;
 	headers?: KeyValue[];
 	vars?: Record<string, string>;
+	cookies?: 'own' | 'off';
 	[extra: string]: unknown;
 }
 
@@ -308,6 +309,7 @@ export interface RunOutput {
 	error: string | null;
 	missing: string[];
 	retried: boolean;
+	jar?: string | null;
 }
 export interface SendResult {
 	output: RunOutput;

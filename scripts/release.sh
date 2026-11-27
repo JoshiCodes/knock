@@ -33,7 +33,8 @@ sed -i -E "s/^pkgver=.*/pkgver=$base/; s/^pkgrel=.*/pkgrel=1/" packaging/arch/kn
 cargo update -w --offline >/dev/null 2>&1 || cargo update -w >/dev/null
 
 git add Cargo.toml Cargo.lock package.json package-lock.json src-tauri/tauri.conf.json packaging/arch
-git commit -q -m "Release v$v"
+# The version may already be set (first release); then there is nothing to commit.
+git diff --cached --quiet || git commit -q -m "Release v$v"
 git tag -a "v$v" -m "knock $v"
 git push -q origin main "v$v"
 echo "Pushed v$v. Follow the build: gh run watch \$(gh run list -w release -L1 --json databaseId -q '.[0].databaseId')"

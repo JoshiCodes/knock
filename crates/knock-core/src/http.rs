@@ -135,6 +135,18 @@ impl Engine {
         }
     }
 
+    /// Ids of loaded jars that belong to a collection (its own and its folders').
+    pub fn jar_ids(&self, collection: &str) -> Vec<String> {
+        let prefix = format!("{collection}/");
+        self.jars
+            .lock()
+            .unwrap()
+            .keys()
+            .filter(|k| *k == collection || k.starts_with(&prefix))
+            .cloned()
+            .collect()
+    }
+
     pub fn save_jar(&self, collection: &str) -> String {
         let jar = self.jar(collection);
         let store = jar.lock().unwrap();

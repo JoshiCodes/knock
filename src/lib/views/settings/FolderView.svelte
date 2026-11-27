@@ -70,6 +70,18 @@
 				<div class="-mx-3"><AuthPanel bind:auth={meta.auth!} level="folder" {col} /></div>
 			</section>
 			<section>
+				<h2 class="k-label mb-2">Cookies</h2>
+				<p class="mb-3 text-[12px] text-fg-subtle">A folder can keep its own cookies, for example a frontend session apart from OIDC tests. Sub folders follow unless they choose something else.</p>
+				<div class="flex flex-col gap-1.5">
+					{#each [[undefined, 'Share the cookie jar of the parent folder or collection'], ['own', 'Own cookie jar for this folder'], ['off', 'No cookies']] as [mode, label]}
+						<label class="flex items-center gap-2">
+							<input type="radio" name="cookie-mode" class="size-3.5 accent-[var(--knock-cyan)]" checked={meta.cookies === mode} onchange={() => (meta!.cookies = mode as FolderMeta['cookies'])} />
+							<span>{label}</span>
+						</label>
+					{/each}
+				</div>
+			</section>
+			<section>
 				<h2 class="k-label mb-2">Headers</h2>
 				<KeyValueTable bind:rows={meta.headers!} nameSuggestions={HEADER_NAMES} valueSuggestions={headerValues} />
 			</section>

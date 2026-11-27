@@ -182,10 +182,11 @@ pub fn history_delete(c: &Connection, id: Option<i64>) -> Result<()> {
     Ok(())
 }
 
-pub fn jar_load(c: &Connection, collection: &str) -> Result<Option<String>> {
-    Ok(c
-        .query_row("SELECT json FROM cookie_jars WHERE collection = ?1", [collection], |r| r.get(0))
-        .optional()?)
+/// The collection's jar and the jars of its folders (`<collection>/<folder>`).
+pub fn jars_for(c: &Connection, collection: &str) -> Result<Vec<(String, String)>> {
+    let mut stmt = c.prepare("SELECT collection, json FROM cookie_jars WHERE collection = ?1 OR collection LIKE ?1 || '/%'")?;
+    let rows = stmt.query_map([collection], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    Ok(rows.collect::<Result<_, _>>()?)
 }
 
 pub fn jar_save(c: &Connection, collection: &str, json: &str) -> Result<()> {

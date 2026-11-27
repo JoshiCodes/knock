@@ -36,6 +36,9 @@ pub struct RequestContext {
     pub collection_settings: CollectionSettings,
     pub collection_id: String,
     pub env: Option<String>,
+    /// Cookie jar for this request, from the collection setting and the
+    /// closest folder that sets one; None means no cookies.
+    pub jar: Option<String>,
 }
 
 pub struct ContextInput<'a> {
@@ -83,6 +86,7 @@ impl RequestContext {
         }
 
         let auth = effective_auth(c, input.request_id, &input.request.auth, &ancestors);
+        let jar = cookie_jar(&c.manifest.id, c.manifest.settings.cookies, &ancestors);
         let mut inherited_headers = c.manifest.headers.clone();
         for (_, meta) in &ancestors {
             inherited_headers.extend(meta.headers.iter().cloned());
@@ -95,6 +99,7 @@ impl RequestContext {
             collection_settings: c.manifest.settings.clone(),
             collection_id: c.manifest.id.clone(),
             env: input.env.map(str::to_string),
+            jar,
         })
     }
 
@@ -119,8 +124,26 @@ impl RequestContext {
             collection_settings: CollectionSettings::default(),
             collection_id: String::new(),
             env: None,
+            jar: None,
         }
     }
+}
+
+/// The jar id a request uses: the collection id, or `<collection>/<folder>`
+/// for a folder with a jar of its own.
+pub fn cookie_jar(collection_id: &str, collection_cookies: bool, ancestors: &[(String, FolderMeta)]) -> Option<String> {
+    if collection_id.is_empty() {
+        return None;
+    }
+    let mut jar = collection_cookies.then(|| collection_id.to_string());
+    for (id, meta) in ancestors {
+        match meta.cookies {
+            Some(CookieJarMode::Own) => jar = Some(format!("{collection_id}/{id}")),
+            Some(CookieJarMode::Off) => jar = None,
+            None => {}
+        }
+    }
+    jar
 }
 
 pub fn effective_auth(
@@ -538,6 +561,17 @@ mod tests {
             "http://h:8080/users/a%20b/x?q=:id"
         );
         assert_eq!(path_param_names("http://h:8080/u/:id/:other?x=:no"), vec!["id", "other"]);
+    }
+
+    #[test]
+    fn cookie_jar_follows_the_closest_folder() {
+        let f = |id: &str, mode: Option<CookieJarMode>| (id.to_string(), FolderMeta { cookies: mode, ..Default::default() });
+        assert_eq!(cookie_jar("c", true, &[]), Some("c".into()));
+        assert_eq!(cookie_jar("c", false, &[]), None);
+        assert_eq!(cookie_jar("c", true, &[f("oidc", Some(CookieJarMode::Off))]), None);
+        assert_eq!(cookie_jar("c", true, &[f("web", Some(CookieJarMode::Own)), f("web/admin", None)]), Some("c/web".into()));
+        assert_eq!(cookie_jar("c", false, &[f("web", Some(CookieJarMode::Own))]), Some("c/web".into()));
+        assert_eq!(cookie_jar("c", true, &[f("web", Some(CookieJarMode::Own)), f("web/x", Some(CookieJarMode::Off))]), None);
     }
 
     #[test]

@@ -158,8 +158,21 @@ pub struct FolderMeta {
     pub headers: Vec<KeyValue>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub vars: IndexMap<String, String>,
+    /// Cookie jar for this folder and everything below it. Unset shares the
+    /// jar of the parent (in the end the collection's).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cookies: Option<CookieJarMode>,
     #[serde(flatten)]
     pub extra: Extra,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CookieJarMode {
+    /// A jar of its own, separate from the collection's.
+    Own,
+    /// No cookies are stored or sent.
+    Off,
 }
 
 // ---------------------------------------------------------------- request

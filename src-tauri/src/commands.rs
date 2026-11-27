@@ -60,8 +60,8 @@ fn remember_recent(state: &AppState, root: &str) {
 
 fn register(app: &AppHandle, state: &AppState, c: Collection) -> Res<CollectionView> {
     let v = view(&c);
-    if let Ok(Some(json)) = db::jar_load(&state.db.lock().unwrap(), &v.id) {
-        state.engine.load_jar(&v.id, &json);
+    for (id, json) in db::jars_for(&state.db.lock().unwrap(), &v.id).unwrap_or_default() {
+        state.engine.load_jar(&id, &json);
     }
     let root = c.root.clone();
     state.collections.write().unwrap().insert(v.id.clone(), c);
@@ -433,9 +433,9 @@ pub async fn request_send(app: AppHandle, args: SendArgs) -> Res<SendResult> {
             state.set_runtime(&col_key, &x.var, Some(v.clone()), x.persist);
         }
     }
-    if let Some(col) = &args.scope.col {
-        let json = state.engine.save_jar(col);
-        let _ = db::jar_save(&state.db.lock().unwrap(), col, &json);
+    if let Some(jar) = &out.jar {
+        let json = state.engine.save_jar(jar);
+        let _ = db::jar_save(&state.db.lock().unwrap(), jar, &json);
     }
 
     let mut body_id = None;
@@ -666,8 +666,10 @@ pub async fn runner_run(
     for (k, v) in &report.runtime {
         state.set_runtime(&col, k, Some(v.clone()), false);
     }
-    let json = state.engine.save_jar(&col);
-    let _ = db::jar_save(&state.db.lock().unwrap(), &col, &json);
+    for jar in state.engine.jar_ids(&col) {
+        let json = state.engine.save_jar(&jar);
+        let _ = db::jar_save(&state.db.lock().unwrap(), &jar, &json);
+    }
     Ok(RunResult { json: knock_core::runner::to_json(&report), junit: knock_core::runner::to_junit(&report), report })
 }
 

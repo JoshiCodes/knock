@@ -27,6 +27,8 @@ pub struct RunOutput {
     pub missing: Vec<String>,
     /// The request was sent a second time after refreshing an expired token.
     pub retried: bool,
+    /// Cookie jar the request used, if any.
+    pub jar: Option<String>,
 }
 
 impl RunOutput {
@@ -111,6 +113,7 @@ pub async fn execute(
         error: None,
         missing: Vec::new(),
         retried: false,
+        jar: if req.settings.cookies { ctx.jar.clone() } else { None },
     };
     let base = match prepare(req, ctx) {
         Ok(p) => p,
@@ -133,8 +136,7 @@ pub async fn execute(
             return out;
         }
         let transport = transport_for(ctx, &p.url);
-        let jar = (ctx.collection_settings.cookies && !ctx.collection_id.is_empty())
-            .then_some(ctx.collection_id.as_str());
+        let jar = ctx.jar.as_deref();
         match engine.send(&p, &transport, jar).await {
             Ok(resp) if is_digest && resp.status == 401 => {
                 let challenge = resp

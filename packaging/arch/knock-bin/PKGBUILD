@@ -15,5 +15,9 @@ sha256sums=('SKIP')
 
 package() {
 	bsdtar -xf data.tar.* -C "$pkgdir"
+	# KDE matches the window (app id knock-app) to the desktop file by name.
+	if [ -f "$pkgdir/usr/share/applications/knock.desktop" ]; then
+		mv "$pkgdir/usr/share/applications/knock.desktop" "$pkgdir/usr/share/applications/knock-app.desktop"
+	fi
 	install -Dm644 "$pkgdir/usr/share/doc/knock/copyright" "$pkgdir/usr/share/licenses/$pkgname/LICENSE" 2>/dev/null || true
 }

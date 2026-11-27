@@ -9,8 +9,12 @@
 	let resp = $derived(out.response);
 	let jar = $state<CookieInfo[]>([]);
 
+	// The jar the request used: the collection's, a folder's own, or none.
+	let jarId = $derived(out.jar ?? null);
+	let jarLabel = $derived(!jarId ? null : jarId.includes('/') ? `folder ${jarId.slice(jarId.indexOf('/') + 1)}` : 'collection');
+
 	async function loadJar() {
-		if (tab.col) jar = await api.cookies(tab.col);
+		jar = jarId ? await api.cookies(jarId) : [];
 	}
 	$effect(() => {
 		if (cookies) {
@@ -20,8 +24,8 @@
 	});
 
 	async function del(c?: CookieInfo) {
-		if (!tab.col) return;
-		await api.cookieDelete(tab.col, c);
+		if (!jarId) return;
+		await api.cookieDelete(jarId, c);
 		loadJar();
 	}
 </script>
@@ -55,9 +59,11 @@
 				<span class="shrink-0 text-[11px] text-fg-subtle">{c.domain}{c.path} {c.http_only ? 'HttpOnly' : ''} {c.secure ? 'Secure' : ''} {c.same_site ?? ''}</span>
 			</div>
 		{/each}
-		{#if tab.col}
+		{#if !jarId && tab.col}
+			<p class="mt-6 text-fg-subtle">This request uses no cookie jar (turned off for the request, its folder or the collection).</p>
+		{:else if jarId}
 			<div class="mb-1.5 mt-6 flex items-center">
-				<span class="k-label flex-1">Cookie jar of this collection</span>
+				<span class="k-label flex-1">Cookie jar: {jarLabel}</span>
 				{#if jar.length}<button class="text-[12px] text-fg-muted hover:text-delete" onclick={() => del()}>Clear all</button>{/if}
 			</div>
 			{#if !jar.length}<p class="py-1 text-fg-subtle">Empty.</p>{/if}
