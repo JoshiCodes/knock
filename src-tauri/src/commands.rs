@@ -244,7 +244,7 @@ pub struct SecretStatus {
 /// Where each secret of an environment currently comes from. Values are
 /// returned so the UI can reveal them on demand; it masks by default.
 #[tauri::command]
-pub fn env_secrets(state: State<'_, AppState>, col: String, env: String) -> Res<Vec<SecretStatus>> {
+pub async fn env_secrets(state: State<'_, AppState>, col: String, env: String) -> Res<Vec<SecretStatus>> {
     let (e, file) = state
         .with_collection(&col, |c| Ok((c.environment(&env)?, c.secrets_file(&env)?)))
         .map_err(errx)?;
@@ -264,7 +264,7 @@ pub fn env_secrets(state: State<'_, AppState>, col: String, env: String) -> Res<
 }
 
 #[tauri::command]
-pub fn secret_set(
+pub async fn secret_set(
     state: State<'_, AppState>,
     col: String,
     env: Option<String>,

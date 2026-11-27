@@ -114,7 +114,8 @@
 	function click(r: Row, e: MouseEvent) {
 		selected = r.key;
 		ws.focusCol = r.col.id;
-		if (!r.node) return toggleRoot(r.col);
+		// One click on the collection opens its settings; the chevron folds it.
+		if (!r.node) return ws.openSpecial('collection', r.col.id, null, r.col.name);
 		if (r.node.node === 'folder') {
 			if (e.detail === 2) ws.openSpecial('folder', r.col.id, r.node.id, r.node.name);
 			else toggle(r.key);
@@ -455,7 +456,14 @@
 										<span class="pointer-events-none absolute inset-x-2 h-0.5 bg-cyan {dropAt.where === 'before' ? 'top-0' : 'bottom-0'}"></span>
 									{/if}
 									{#if !r.node}
-										<Icon name={collapsedRoot(r.col) ? 'chevron-right' : 'chevron-down'} size={12} class="text-fg-subtle" />
+										<button
+											class="-ml-1 grid size-5 place-items-center rounded text-fg-subtle hover:bg-hover hover:text-fg"
+											aria-label={collapsedRoot(r.col) ? 'Expand collection' : 'Collapse collection'}
+											onclick={(e) => {
+												e.stopPropagation();
+												toggleRoot(r.col);
+											}}><Icon name={collapsedRoot(r.col) ? 'chevron-right' : 'chevron-down'} size={12} /></button
+										>
 										<span class="truncate font-bold text-strong">{r.col.name}</span>
 										{#if r.col.problems.length}
 											<span title="{r.col.problems.length} file(s) could not be read"><Icon name="alert" size={12} class="text-post" /></span>

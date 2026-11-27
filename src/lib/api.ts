@@ -142,5 +142,5 @@ export const oauthApi = {
 	run: (args: OauthArgs, what: 'login' | 'test' | 'logout' | 'refresh' | 'userinfo' | 'introspect' | 'revoke' | 'discovery') =>
 		invoke<{ steps: import('./types').Step[]; warnings: string[]; ok: boolean }>('oauth_run', { args, what }),
 	callback: (url: string) => invoke<boolean>('oauth_callback', { url }),
-	cancel: () => invoke<void>('oauth_cancel')
+	cancel: (key?: string) => invoke<number>('oauth_cancel', { key: key ?? null })
 };

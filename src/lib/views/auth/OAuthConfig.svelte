@@ -103,6 +103,13 @@
 		}
 	}
 
+	/** Stops the running flow; the login lock and the callback port are freed at once. */
+	async function cancel() {
+		await oauthApi.cancel(status?.key);
+		awaiting = false;
+		device = null;
+	}
+
 	async function sendPasted() {
 		if (!pasted.trim()) return;
 		await oauthApi.callback(pasted.trim());
@@ -215,7 +222,11 @@
 				<div class="flex min-w-0 flex-1 rounded border border-line bg-input">
 					<VarInput value={str('issuer')} placeholder="https://sso.example.com/realms/main" oninput={(v) => set('issuer', v)} />
 				</div>
-				<button class="rounded border border-line px-3 text-[12px] hover:border-border-strong disabled:opacity-40" disabled={!str('issuer') || !!busy} onclick={() => run('discovery')}>{busy === 'discovery' ? 'Discovering…' : 'Discover'}</button>
+				{#if busy === 'discovery'}
+					<button class="rounded border border-line px-3 text-[12px] hover:border-delete hover:text-delete" onclick={cancel}>Cancel</button>
+				{:else}
+					<button class="rounded border border-line px-3 text-[12px] hover:border-border-strong disabled:opacity-40" disabled={!str('issuer') || !!busy} onclick={() => run('discovery')}>Discover</button>
+				{/if}
 			</div>
 			<span class="text-[11.5px] text-fg-subtle">Endpoints, scopes and PKCE support come from /.well-known/openid-configuration. Leave empty to enter endpoints by hand.</span>
 		</div>
@@ -327,9 +338,14 @@
 				<span class="text-[12px] text-fg-subtle">none stored for this environment</span>
 			{/if}
 			<span class="flex-1"></span>
-			<button class="rounded bg-accent px-3 py-1 text-[12px] font-bold text-accent-fg hover:bg-accent-hover disabled:opacity-40" disabled={!!busy} onclick={() => run('login')}>
-				{busy === 'login' ? 'Logging in…' : status?.token ? 'Log in again' : grant === 'client_credentials' ? 'Get token' : 'Log in'}
-			</button>
+			{#if busy}
+				<span class="text-[12px] text-fg-muted">{busy === 'login' ? 'Logging in…' : busy === 'discovery' ? 'Discovering…' : 'Working…'}</span>
+				<button class="rounded border border-line px-3 py-1 text-[12px] font-bold text-strong hover:border-delete hover:text-delete" onclick={cancel}>Cancel</button>
+			{:else}
+				<button class="rounded bg-accent px-3 py-1 text-[12px] font-bold text-accent-fg hover:bg-accent-hover" onclick={() => run('login')}>
+					{status?.token ? 'Log in again' : grant === 'client_credentials' ? 'Get token' : 'Log in'}
+				</button>
+			{/if}
 			<button class="rounded border border-line px-2.5 py-1 text-[12px] hover:border-border-strong disabled:opacity-40" disabled={!!busy} onclick={() => run('test')}>Test connection</button>
 		</div>
 		{#if status?.token}
@@ -360,7 +376,7 @@
 				<div class="flex gap-2">
 					<input class="k-field mono flex-1 !border-line !bg-panel" bind:value={pasted} placeholder="https://…?code=…&state=…" onkeydown={(e) => e.key === 'Enter' && sendPasted()} />
 					<button class="rounded bg-accent px-3 text-[12px] font-bold text-accent-fg" onclick={sendPasted}>Continue</button>
-					<button class="px-2 text-[12px] text-fg-muted hover:text-fg" onclick={() => oauthApi.cancel()}>Cancel</button>
+					<button class="px-2 text-[12px] text-fg-muted hover:text-fg" onclick={cancel}>Cancel</button>
 				</div>
 			</div>
 		{/if}

@@ -80,6 +80,7 @@
 		try {
 			ws.upsert(await api.envSave(col, id, { name: name.trim(), vars: {} }));
 			env = id;
+			ws.setEnv(col, id);
 		} catch (e) {
 			toast.error('Could not create', { description: errorText(e) });
 		}
@@ -156,14 +157,21 @@
 						</div>
 					</Popover>
 					<input class="min-w-0 flex-1 rounded bg-transparent px-1 text-[20px] font-bold text-strong outline-none hover:bg-input focus:bg-input" bind:value={() => data!.name ?? env!, (v) => (data!.name = v)} />
-					{#if ws.env(col) !== env}
-						<button class="rounded px-3 py-1.5 text-fg-muted hover:text-fg" onclick={() => ws.setEnv(col, env)}>Use</button>
-					{/if}
 					<button class="rounded px-3 py-1.5 text-fg-muted hover:text-fg" onclick={duplicateEnv}>Duplicate</button>
 					<button class="rounded px-3 py-1.5 text-fg-muted hover:text-delete" onclick={remove}>Delete</button>
 					<button class="rounded bg-accent px-4 py-1.5 font-bold text-accent-fg disabled:opacity-40" disabled={!dirty} onclick={save}>Save</button>
 				</div>
 				<div class="mono -mt-4 text-[12px] text-fg-subtle">environments/{env}.yaml</div>
+
+				{#if ws.env(col) !== env}
+					<div class="flex items-center gap-3 rounded border border-post/50 bg-post/10 px-4 py-2.5">
+						<Icon name="alert" size={14} class="text-post" />
+						<span class="flex-1 text-fg">
+							Not active. Requests use {ws.env(col) ? `"${collection?.environments.find((e) => e.id === ws.env(col))?.name}"` : 'no environment'}, so these variables do not apply yet.
+						</span>
+						<button class="rounded bg-accent px-3 py-1 text-[12px] font-bold text-accent-fg hover:bg-accent-hover" onclick={() => ws.setEnv(col, env)}>Use this environment</button>
+					</div>
+				{/if}
 
 				<div class="flex items-center gap-4 rounded border border-line px-4 py-3">
 					<div class="flex-1">

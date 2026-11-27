@@ -214,3 +214,23 @@ async fn errors_are_explained() {
     assert!(r.steps.iter().any(|s| s.id == "token" && s.summary.contains("invalid_grant") && s.status == StepStatus::Warning));
     assert_eq!(r.token.as_deref(), Some("at-cc"), "{:#?}", r.steps);
 }
+
+#[tokio::test]
+async fn undefined_variable_in_issuer_is_explained() {
+    let c = cfg(serde_json::json!({ "type": "oidc", "issuer": "{{BASE}}/realms/default/", "client_id": "knock" }));
+    let hooks = TestHooks::default();
+    let r = oauth::action(&c, &c.store_key("c", None), &hooks, oauth::Action::Discovery).await;
+    let failed = r.steps.iter().find(|s| s.status == StepStatus::Error).expect("error step");
+    assert!(failed.summary.contains("{{BASE}}"), "{}", failed.summary);
+    assert!(!r.steps.iter().any(|s| s.exchange.is_some()), "no request may be sent");
+}
+
+#[tokio::test]
+async fn issuer_with_trailing_slash_discovers() {
+    let st = Arc::new(Mutex::new(Provider::default()));
+    let base = start_provider(st).await;
+    let c = cfg(serde_json::json!({ "type": "oauth2", "issuer": format!("{base}/"), "client_id": "knock" }));
+    let hooks = TestHooks::default();
+    let r = oauth::action(&c, &c.store_key("c2", None), &hooks, oauth::Action::Discovery).await;
+    assert!(r.steps.iter().any(|s| s.id == "discovery" && s.status == StepStatus::Ok), "{:#?}", r.steps);
+}

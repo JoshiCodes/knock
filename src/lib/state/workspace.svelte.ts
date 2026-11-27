@@ -70,12 +70,19 @@ class Workspace {
 		return this.collections.find((c) => c.id === id);
 	}
 
+	/**
+	 * Active environment. Until one is picked, `local` (or the first one) is
+	 * active, so variables resolve right away. Picking "No environment" is
+	 * remembered as an explicit null.
+	 */
 	env(col: string | null): string | null {
 		if (!col) return null;
 		const c = this.collection(col);
 		const chosen = this.envByCol[col];
+		if (chosen === null) return null;
 		if (chosen && c?.environments.some((e) => e.id === chosen)) return chosen;
-		return null;
+		const envs = c?.environments ?? [];
+		return (envs.find((e) => e.id === 'local') ?? envs[0])?.id ?? null;
 	}
 
 	setEnv(col: string, env: string | null) {

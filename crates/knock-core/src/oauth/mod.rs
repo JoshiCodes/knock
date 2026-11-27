@@ -169,6 +169,22 @@ impl<'a> Flow<'a> {
         if c.grant == Grant::AuthorizationCode && c.issuer.is_empty() && c.authorize_url.is_empty() {
             problems.push("the authorization code flow needs an authorize URL or an issuer".to_string());
         }
+        // An undefined variable leaves `{{BASE}}` in a URL; fail here with the
+        // reason instead of sending a request to a broken address.
+        for (label, v) in [
+            ("issuer", &c.issuer),
+            ("authorize URL", &c.authorize_url),
+            ("token URL", &c.token_url),
+            ("device URL", &c.device_url),
+            ("client id", &c.client_id),
+        ] {
+            if let Some(start) = v.find("{{") {
+                let name = v[start + 2..].split("}}").next().unwrap_or("").trim();
+                problems.push(format!(
+                    "the {label} uses {{{{{name}}}}}, which is not defined. Pick the environment that defines it (Ctrl+E) or define it in the collection"
+                ));
+            }
+        }
         if c.grant == Grant::Password && c.username.is_empty() {
             problems.push("username is empty".to_string());
         }
@@ -823,6 +839,10 @@ pub async fn action(cfg: &OauthConfig, key: &str, hooks: &dyn FlowHooks, what: A
     let mut f = Flow { cfg, hooks, http: Http::new(cfg.verify_tls), steps: Vec::new(), warnings: Vec::new(), meta: None };
     if matches!(what, Action::Discovery) {
         DISCOVERY.lock().unwrap().get_or_insert_with(HashMap::new).remove(&cfg.issuer);
+        if cfg.issuer.contains("{{") {
+            f.check_config();
+            return FlowResult { steps: f.steps, warnings: f.warnings, ..Default::default() };
+        }
         f.discover().await;
         return FlowResult { steps: f.steps, warnings: f.warnings, ..Default::default() };
     }
