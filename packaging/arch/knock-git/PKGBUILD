@@ -11,6 +11,8 @@ makedepends=('rust' 'cargo' 'nodejs' 'npm' 'git')
 optdepends=('kwallet: store secrets in KWallet' 'gnome-keyring: store secrets in GNOME Keyring')
 provides=('knock')
 conflicts=('knock' 'knock-bin')
+# aws-lc and sqlite are C; makepkg's LTO flags produce objects the Rust linker cannot read.
+options=('!lto')
 source=("knock::git+$url.git")
 sha256sums=('SKIP')
 
