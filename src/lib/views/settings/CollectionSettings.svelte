@@ -81,7 +81,7 @@
 			<section>
 				<h2 class="k-label mb-2">Auth</h2>
 				<p class="mb-2 text-[12px] text-fg-subtle">Default for every request that inherits.</p>
-				<div class="rounded border border-line"><AuthPanel bind:auth={m.auth!} level="collection" /></div>
+				<div class="rounded border border-line"><AuthPanel bind:auth={m.auth!} level="collection" {col} /></div>
 			</section>
 
 			<section>

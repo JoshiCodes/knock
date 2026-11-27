@@ -1,9 +1,8 @@
-use super::{AuthDebug, Sent, Step, StepStatus};
+use super::{AuthDebug, Res, Sent, Step, StepStatus};
 use crate::model::AuthConfig;
 use crate::prepare::Prepared;
 use base64::Engine;
 
-type Res<'a> = dyn Fn(&str) -> (String, Vec<String>) + 'a;
 
 fn check(dbg: &mut AuthDebug, field: &str, value: &str, missing: &[String]) {
     if !missing.is_empty() {

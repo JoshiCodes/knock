@@ -21,6 +21,7 @@ pub fn run() {
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             app.manage(state::AppState::new(dir)?);
+            app.manage(oauth::OauthState::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -66,6 +67,11 @@ pub fn run() {
             commands::setting_set,
             commands::path_params,
             commands::app_version,
+            oauth::oauth_status,
+            oauth::oauth_run,
+            oauth::oauth_callback,
+            oauth::oauth_deep_link,
+            oauth::oauth_cancel,
         ])
         .run(tauri::generate_context!())
         .expect("error while running knock");

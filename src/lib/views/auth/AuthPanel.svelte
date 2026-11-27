@@ -11,8 +11,9 @@
 		auth: Auth;
 		tab?: Tab;
 		level: 'request' | 'folder' | 'collection';
+		col?: string | null;
 	}
-	let { auth = $bindable(), tab, level }: Props = $props();
+	let { auth = $bindable(), tab, level, col = null }: Props = $props();
 
 	let kind = $derived(typeof auth === 'string' ? auth : auth.type);
 	let cfg = $derived(typeof auth === 'object' ? auth : null);
@@ -74,7 +75,7 @@
 	</div>
 
 	{#if cfg?.type === 'oauth2' || cfg?.type === 'oidc'}
-		<OAuthConfig cfg={cfg} {tab} />
+		<OAuthConfig cfg={cfg} {tab} col={tab?.col ?? col} />
 	{:else if cfg}
 		{#each fields.filter(fieldVisible) as f (f.key)}
 			<div class="flex items-start gap-3">

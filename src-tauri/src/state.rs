@@ -14,7 +14,6 @@ pub struct StoredBody {
 }
 
 pub struct AppState {
-    pub data_dir: PathBuf,
     pub collections: RwLock<HashMap<String, Collection>>,
     pub engine: Arc<Engine>,
     pub db: Mutex<Connection>,
@@ -33,7 +32,6 @@ impl AppState {
         let db = db::open(&data_dir.join("knock.db"))?;
         Ok(Self {
             engine: Arc::new(Engine::new(data_dir.join("responses"))),
-            data_dir,
             collections: RwLock::default(),
             db: Mutex::new(db),
             runtime: Mutex::default(),

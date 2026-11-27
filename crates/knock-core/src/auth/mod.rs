@@ -1,7 +1,17 @@
 //! Auth is never a black box: every auth type returns an [`AuthDebug`] that
 //! says what was computed, what was attached and where it came from.
 
+mod digest;
+pub(crate) mod jwt;
+mod oauth1;
+mod sigv4;
 mod simple;
+pub mod tls;
+
+pub use digest::respond as digest_respond;
+
+/// Resolves an auth config field: (value, names of undefined variables).
+pub(crate) type Res<'a> = dyn Fn(&str) -> (String, Vec<String>) + 'a;
 
 use crate::model::{Auth, AuthConfig};
 use crate::prepare::{EffectiveAuth, Prepared};
@@ -133,6 +143,7 @@ pub async fn apply(
     resolver: &Resolver,
     host: Option<&dyn AuthHost>,
     force_refresh: bool,
+    root: &std::path::Path,
 ) -> AuthDebug {
     let mut dbg = AuthDebug {
         origin: Some(format!("{:?}", eff.origin).to_lowercase()),
@@ -155,6 +166,12 @@ pub async fn apply(
         "basic" => simple::basic(cfg, p, &res, &mut dbg),
         "bearer" => simple::bearer(cfg, p, &res, &mut dbg),
         "apikey" => simple::apikey(cfg, p, &res, &mut dbg),
+        "digest" => dbg.steps.push(
+            Step::new("challenge", "Wait for server challenge", StepStatus::Pending, "sent without credentials first; the 401 challenge decides the digest")
+        ),
+        "jwt" => jwt::apply(cfg, p, &res, root, &mut dbg),
+        "awsv4" => sigv4::apply(cfg, p, &res, &mut dbg),
+        "oauth1" => oauth1::apply(cfg, p, &res, root, &mut dbg),
         "oauth2" | "oidc" => {
             let Some(host) = host else {
                 dbg.steps.push(Step::new("token", "Get token", StepStatus::Error, "OAuth is not available here"));

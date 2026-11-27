@@ -67,7 +67,7 @@
 			<section>
 				<h2 class="k-label mb-2">Auth</h2>
 				<p class="mb-2 text-[12px] text-fg-subtle">Requests in this folder that use "inherit" get this auth.</p>
-				<div class="rounded border border-line"><AuthPanel bind:auth={meta.auth!} level="folder" /></div>
+				<div class="rounded border border-line"><AuthPanel bind:auth={meta.auth!} level="folder" {col} /></div>
 			</section>
 			<section>
 				<h2 class="k-label mb-2">Headers</h2>

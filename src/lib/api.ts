@@ -109,3 +109,38 @@ export function errorText(e: unknown): string {
 	if (e instanceof Error) return e.message;
 	return JSON.stringify(e);
 }
+
+export interface TokenSet {
+	access_token: string;
+	refresh_token?: string | null;
+	id_token?: string | null;
+	token_type?: string | null;
+	scope?: string | null;
+	expires_at?: number | null;
+	obtained_at: number;
+	skew?: number | null;
+}
+export interface FlowRecord {
+	id: string;
+	at: string;
+	kind: string;
+	ok: boolean;
+	steps: import('./types').Step[];
+	warnings: string[];
+}
+export interface OauthStatus {
+	key: string;
+	redirect_uri: string;
+	token: TokenSet | null;
+	flows: FlowRecord[];
+	logout_url: string | null;
+}
+export type OauthArgs = ScopeArgs & { cfg: import('./types').AuthConfig };
+
+export const oauthApi = {
+	status: (args: OauthArgs) => invoke<OauthStatus>('oauth_status', { args }),
+	run: (args: OauthArgs, what: 'login' | 'test' | 'logout' | 'refresh' | 'userinfo' | 'introspect' | 'revoke' | 'discovery') =>
+		invoke<{ steps: import('./types').Step[]; warnings: string[]; ok: boolean }>('oauth_run', { args, what }),
+	callback: (url: string) => invoke<boolean>('oauth_callback', { url }),
+	cancel: () => invoke<void>('oauth_cancel')
+};
