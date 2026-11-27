@@ -1,12 +1,28 @@
 <script lang="ts">
 	import { toast } from '@joshicodes/cock';
+	import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { ws, type Tab } from '$lib/state/workspace.svelte';
 	import type { AuthDebug, Exchange, Json } from '$lib/types';
 	import TokenInspector from './TokenInspector.svelte';
 	import { formatMs } from '$lib/request';
 
-	let { debug, tab }: { debug: AuthDebug; tab?: Tab } = $props();
+	let { debug, tab, detached = false }: { debug: AuthDebug; tab?: Tab; detached?: boolean } = $props();
+
+	function popOut() {
+		const id = crypto.randomUUID().slice(0, 8);
+		try {
+			localStorage.setItem(`knock.debug.${id}`, JSON.stringify({ debug, title: tab?.title ?? debug.kind }));
+		} catch {
+			return;
+		}
+		new WebviewWindow(`debug-${id}`, {
+			url: `index.html#debug=${id}`,
+			title: `Auth debugger · ${tab?.title ?? debug.kind}`,
+			width: 760,
+			height: 820
+		});
+	}
 
 	let open = $state<Record<string, boolean>>({});
 	let firstError = $derived(debug.steps.findIndex((s) => s.status === 'error'));
@@ -79,6 +95,9 @@
 		<div class="mb-3 flex items-center gap-3">
 			<span class="text-fg"><span class="font-bold">{debug.kind}</span> <span class="text-fg-muted">from the {debug.origin}{debug.origin !== 'request' ? ` (${debug.source})` : ''}</span></span>
 			<span class="flex-1"></span>
+			{#if !detached}
+				<button class="text-[12px] text-fg-muted hover:text-fg" onclick={popOut} title="Open in its own window">Open in window</button>
+			{/if}
 			{#if debug.steps.length > 1}
 				<button class="text-[12px] text-fg-muted hover:text-fg" onclick={() => exportFlow('md')}>Copy as Markdown</button>
 				<button class="text-[12px] text-fg-muted hover:text-fg" onclick={() => exportFlow('json')}>Copy as JSON</button>

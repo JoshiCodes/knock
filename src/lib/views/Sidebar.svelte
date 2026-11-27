@@ -11,6 +11,7 @@
 	import type { CollectionView, TreeNode } from '$lib/types';
 	import HistoryPanel from './HistoryPanel.svelte';
 	import { dialogs } from '$lib/state/dialogs.svelte';
+	import { looksLikeCurl, parseCurl } from '$lib/curl';
 
 	const ROW = 26;
 
@@ -174,6 +175,25 @@
 			ui.renaming = `${col}:${res.id}`;
 		} catch (e) {
 			toast.error('Could not create request', { description: errorText(e) });
+		}
+	}
+
+	/** Ctrl+V with a cURL command creates a request in the selected folder. */
+	async function pasteCurl(e: ClipboardEvent) {
+		const text = e.clipboardData?.getData('text/plain') ?? '';
+		if (!looksLikeCurl(text)) return;
+		e.preventDefault();
+		const r = rows.find((x) => x.key === selected) ?? null;
+		const col = r?.col.id ?? ws.focusCol;
+		if (!col) return;
+		try {
+			const req = await parseCurl(text);
+			const res = await api.requestCreate(col, folderOf(r), req);
+			ws.upsert(res.collection);
+			await ws.openRequest(col, res.id, false);
+			toast.success('Request created from cURL');
+		} catch (err) {
+			toast.error('Could not import cURL', { description: errorText(err) });
 		}
 	}
 
@@ -393,6 +413,7 @@
 						aria-label="Collections"
 						onscroll={(e) => (scrollTop = (e.currentTarget as HTMLElement).scrollTop)}
 						onkeydown={keydown}
+						onpaste={pasteCurl}
 					>
 						<div style:height="{rows.length * ROW}px" class="relative">
 							{#each rows.slice(first, last) as r, i (r.key)}
