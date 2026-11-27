@@ -79,7 +79,7 @@
 	<div class="flex flex-col text-[12.5px]">
 		{#each readonlyNames ? rows : [...rows, null] as row, i (i)}
 			{@const real = row !== null}
-			<div class="group flex items-center gap-1 border-b border-line/60 py-0.5 {row?.enabled === false ? 'opacity-55' : ''}">
+			<div class="group flex items-center gap-1.5 py-[3px] {row?.enabled === false ? 'opacity-55' : ''}">
 				{#if real}
 					<input
 						type="checkbox"
@@ -98,11 +98,11 @@
 					{#if readonlyNames}
 						<span class="mono truncate px-[7px] py-[5px] text-soft">{row?.name}</span>
 					{:else}
-						<VarInput value={row?.name ?? ''} placeholder={namePlaceholder} suggestions={nameSuggestions} oninput={(v) => set(i, 'name', v)} />
+						<VarInput boxed value={row?.name ?? ''} placeholder={namePlaceholder} suggestions={nameSuggestions} oninput={(v) => set(i, 'name', v)} />
 					{/if}
 				</div>
 				<div class="flex min-w-0 flex-1">
-					<VarInput value={row?.value ?? ''} placeholder={valuePlaceholder} suggestions={valueSuggestions?.(row?.name ?? '') ?? []} oninput={(v) => set(i, 'value', v)} />
+					<VarInput boxed value={row?.value ?? ''} placeholder={valuePlaceholder} suggestions={valueSuggestions?.(row?.name ?? '') ?? []} oninput={(v) => set(i, 'value', v)} />
 				</div>
 				{#if real}
 					<button class="grid size-6 place-items-center rounded text-fg-subtle opacity-0 hover:text-delete group-hover:opacity-100" title="Remove" onclick={() => remove(i)}>

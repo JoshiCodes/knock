@@ -802,3 +802,49 @@ pub async fn code_snippet(app: AppHandle, args: ScopeArgs, lang: knock_core::exp
 pub async fn update_check() -> Res<knock_core::update::Release> {
     knock_core::update::latest(env!("CARGO_PKG_VERSION")).await.map_err(errx)
 }
+
+#[derive(Serialize)]
+pub struct InheritedHeader {
+    pub name: String,
+    pub value: String,
+    pub enabled: bool,
+    /// "" for the collection, otherwise the folder id.
+    pub source: String,
+    pub source_name: String,
+}
+
+/// Headers a request gets from its collection and folders, outermost first.
+#[tauri::command]
+pub fn inherited_headers(state: State<'_, AppState>, col: String, request_id: Option<String>, folder: Option<String>) -> Res<Vec<InheritedHeader>> {
+    state
+        .with_collection(&col, |c| {
+            let mut out: Vec<InheritedHeader> = c
+                .manifest
+                .headers
+                .iter()
+                .map(|h| InheritedHeader { name: h.name.clone(), value: h.value.clone(), enabled: h.enabled, source: String::new(), source_name: c.manifest.name.clone() })
+                .collect();
+            // A request inherits from every folder above it; a folder from those above itself.
+            let chain = match (&request_id, &folder) {
+                (Some(id), _) => c.ancestors(id)?,
+                (None, Some(f)) if !f.is_empty() => {
+                    let mut a = c.ancestors(&format!("{f}/x.yaml"))?;
+                    a.pop();
+                    a
+                }
+                _ => Vec::new(),
+            };
+            for (id, meta) in chain {
+                let name = meta.name.clone().unwrap_or_else(|| id.clone());
+                out.extend(meta.headers.iter().map(|h| InheritedHeader {
+                    name: h.name.clone(),
+                    value: h.value.clone(),
+                    enabled: h.enabled,
+                    source: id.clone(),
+                    source_name: name.clone(),
+                }));
+            }
+            Ok(out)
+        })
+        .map_err(errx)
+}

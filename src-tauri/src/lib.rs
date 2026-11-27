@@ -74,6 +74,7 @@ pub fn run() {
             commands::app_version,
             commands::write_text_file,
             commands::update_check,
+            commands::inherited_headers,
             commands::runner_run,
             commands::import_curl,
             commands::import_detect,

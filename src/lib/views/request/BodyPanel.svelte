@@ -80,14 +80,14 @@
 							checked={part.enabled !== false}
 							onchange={(e) => (part.enabled = (e.currentTarget as HTMLInputElement).checked ? undefined : false)}
 						/>
-						<div class="flex w-[30%] min-w-0"><VarInput bind:value={part.name} placeholder="Field" /></div>
+						<div class="flex w-[30%] min-w-0"><VarInput boxed bind:value={part.name} placeholder="Field" /></div>
 						<div class="flex min-w-0 flex-1 items-center">
 							{#if part.file !== undefined}
 								<button class="mono flex min-w-0 flex-1 items-center gap-1.5 truncate px-[7px] py-[5px] text-left text-soft hover:text-fg" onclick={async () => (part.file = (await pickFile()) ?? part.file)}>
 									<Icon name="file" size={12} />{part.file || 'Choose file…'}
 								</button>
 							{:else}
-								<VarInput bind:value={() => part.value ?? '', (v) => (part.value = v)} placeholder="Value" />
+								<VarInput boxed bind:value={() => part.value ?? '', (v) => (part.value = v)} placeholder="Value" />
 							{/if}
 						</div>
 						<button

@@ -92,13 +92,8 @@
 			</div>
 
 			<section>
-				<h2 class="k-label mb-2">Auth</h2>
-				<p class="mb-2 text-[12px] text-fg-subtle">Default for every request that inherits.</p>
-				<div class="-mx-3"><AuthPanel bind:auth={m.auth!} level="collection" {col} /></div>
-			</section>
-
-			<section>
 				<h2 class="k-label mb-2">Headers</h2>
+				<p class="mb-2 text-[12px] text-fg-subtle">Sent with every request in the collection. Folders can add their own; a request's own header with the same name wins.</p>
 				<KeyValueTable bind:rows={m.headers!} nameSuggestions={HEADER_NAMES} valueSuggestions={headerValues} />
 			</section>
 
@@ -107,6 +102,14 @@
 				<p class="mb-2 text-[12px] text-fg-subtle">The widest scope inside the collection. Environments override these.</p>
 				<KeyValueTable bind:rows={varRows} onchange={() => (m!.vars = Object.fromEntries(varRows.filter((r) => r.name).map((r) => [r.name, r.value])))} />
 			</section>
+
+			<section>
+				<h2 class="k-label mb-2">Auth</h2>
+				<p class="mb-2 text-[12px] text-fg-subtle">Default for every request that inherits.</p>
+				<div class="-mx-3"><AuthPanel bind:auth={m.auth!} level="collection" {col} /></div>
+			</section>
+
+
 
 			<section class="flex flex-col gap-4">
 				<h2 class="k-label">Network</h2>

@@ -6,6 +6,7 @@
 	import RulesPanel from './RulesPanel.svelte';
 	import SettingsPanel from './SettingsPanel.svelte';
 	import GraphqlPanel from './GraphqlPanel.svelte';
+	import InheritedHeaders from './InheritedHeaders.svelte';
 	import { HEADER_NAMES, headerValues } from '$lib/headers';
 	import { withQuery } from '$lib/request';
 	import type { Tab } from '$lib/state/workspace.svelte';
@@ -95,10 +96,11 @@
 					<span class="k-label flex-1">Headers</span>
 					<button class="text-[12px] text-fg-muted hover:text-fg" onclick={() => (headersBulk = !headersBulk)}>{headersBulk ? 'Table' : 'Bulk edit'}</button>
 				</div>
-				<div class="min-h-0 flex-1">
+				<div class={headersBulk ? 'min-h-0 flex-1' : ''}>
 					<KeyValueTable bind:rows={req.headers!} bind:bulk={headersBulk} nameSuggestions={HEADER_NAMES} valueSuggestions={headerValues} />
 				</div>
-				<p class="mt-3 text-[12px] text-fg-subtle">Headers set on the folder or collection are added too. The Auth tab shows the final request.</p>
+				{#if !headersBulk}<InheritedHeaders {tab} />{/if}
+				<p class="mt-4 text-[12px] text-fg-subtle">Headers for every request go into the collection or folder settings; a header here replaces one with the same name. The Auth tab shows the final request.</p>
 			</div>
 		{:else if section === 'auth'}
 			<AuthPanel bind:auth={req.auth} {tab} level="request" />

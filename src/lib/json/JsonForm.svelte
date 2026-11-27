@@ -281,7 +281,7 @@
 								<span class="w-4 shrink-0"></span>
 							{/if}
 							{#if r.entry}
-								<VarInput
+								<VarInput boxed
 									value={r.entry.key}
 									placeholder="key"
 									suggestions={r.parent && ctx ? suggestions(rows.find((x) => x.node === r.parent)!) : []}
@@ -343,7 +343,7 @@
 										></textarea>
 									</Popover>
 								{:else}
-									<VarInput
+									<VarInput boxed
 										value={n.value}
 										placeholder="text"
 										oninput={(v) => {
@@ -390,7 +390,7 @@
 							{:else if n.kind === 'null'}
 								<span class="mono px-[7px] text-fg-subtle">null</span>
 							{:else if n.kind === 'variable'}
-								<VarInput
+								<VarInput boxed
 									value={`{{${n.name}}}`}
 									oninput={(v) => {
 										const m = /^\{\{\s*(.*?)\s*\}?\}?$/.exec(v);

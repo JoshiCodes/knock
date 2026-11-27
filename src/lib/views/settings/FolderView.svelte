@@ -65,10 +65,16 @@
 				{#if dirty}<button class="rounded bg-accent px-4 py-1.5 font-bold text-accent-fg hover:bg-accent-hover" onclick={save} title="Save (Ctrl+S)">Save</button>{:else}<span class="px-4 py-1.5 text-fg-subtle">Saved</span>{/if}
 			</div>
 			<section>
-				<h2 class="k-label mb-2">Auth</h2>
-				<p class="mb-2 text-[12px] text-fg-subtle">Requests in this folder that use "inherit" get this auth.</p>
-				<div class="-mx-3"><AuthPanel bind:auth={meta.auth!} level="folder" {col} /></div>
+				<h2 class="k-label mb-2">Headers</h2>
+				<p class="mb-2 text-[12px] text-fg-subtle">Sent with every request in this folder and its sub folders, in addition to the collection's.</p>
+				<KeyValueTable bind:rows={meta.headers!} nameSuggestions={HEADER_NAMES} valueSuggestions={headerValues} />
 			</section>
+
+			<section>
+				<h2 class="k-label mb-2">Variables</h2>
+				<KeyValueTable bind:rows={varRows} onchange={() => (meta!.vars = Object.fromEntries(varRows.filter((r) => r.name).map((r) => [r.name, r.value])))} />
+			</section>
+
 			<section>
 				<h2 class="k-label mb-2">Cookies</h2>
 				<p class="mb-3 text-[12px] text-fg-subtle">A folder can keep its own cookies, for example a frontend session apart from OIDC tests. Sub folders follow unless they choose something else.</p>
@@ -81,13 +87,11 @@
 					{/each}
 				</div>
 			</section>
+
 			<section>
-				<h2 class="k-label mb-2">Headers</h2>
-				<KeyValueTable bind:rows={meta.headers!} nameSuggestions={HEADER_NAMES} valueSuggestions={headerValues} />
-			</section>
-			<section>
-				<h2 class="k-label mb-2">Variables</h2>
-				<KeyValueTable bind:rows={varRows} onchange={() => (meta!.vars = Object.fromEntries(varRows.filter((r) => r.name).map((r) => [r.name, r.value])))} />
+				<h2 class="k-label mb-2">Auth</h2>
+				<p class="mb-2 text-[12px] text-fg-subtle">Requests in this folder that use "inherit" get this auth.</p>
+				<div class="-mx-3"><AuthPanel bind:auth={meta.auth!} level="folder" {col} /></div>
 			</section>
 		</div>
 	</div>

@@ -8,6 +8,8 @@
 		class?: string;
 		mono?: boolean;
 		secret?: boolean;
+		/** Visible field surface; for tables and forms where the field must stand out at rest. */
+		boxed?: boolean;
 		suggestions?: string[];
 		oninput?: (v: string) => void;
 		onkeydown?: (e: KeyboardEvent) => void;
@@ -19,6 +21,7 @@
 		class: klass = '',
 		mono = true,
 		secret = false,
+		boxed = false,
 		suggestions = [],
 		oninput,
 		onkeydown,
@@ -155,7 +158,7 @@
 	}
 </script>
 
-<div class="relative min-w-0 flex-1 {klass}">
+<div class="relative min-w-0 flex-1 {boxed ? 'rounded-sm border bg-input ' + (focused ? 'border-cyan-deep' : 'border-line hover:border-border-strong') : ''} {klass}">
 	<div
 		bind:this={mirror}
 		aria-hidden="true"
@@ -173,7 +176,7 @@
 		{placeholder}
 		spellcheck="false"
 		autocomplete="off"
-		class="k-field relative !bg-transparent !text-transparent caret-[var(--k-text)] leading-[18px] {mono ? '' : '!font-sans'} {focused ? '!bg-input' : ''}"
+		class="k-field relative !bg-transparent !text-transparent caret-[var(--k-text)] leading-[18px] {mono ? '' : '!font-sans'} {focused && !boxed ? '!bg-input' : ''} !border-transparent"
 		style="-webkit-text-fill-color: transparent"
 		oninput={() => {
 			computeMenu();

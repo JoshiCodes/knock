@@ -179,6 +179,12 @@ function handle(cmd: string, args: Record<string, unknown>): unknown {
 			return { version: 1, name: 'Sigil', id: 'demo', auth: { type: 'oauth2', issuer: '{{BASE}}/realms/default', client_id: 'test', client_secret: '{{secret.clientSecret}}', scopes: 'openid profile email' }, headers: [], vars: { sessionMinutes: '480' } };
 		case 'oauth_status':
 			return { key: 'oauth:demo', redirect_uri: 'http://127.0.0.1:53127/callback', token: null, flows: [], logout_url: null };
+		case 'inherited_headers':
+			return [
+				{ name: 'User-Agent', value: 'knock-tests/1.0', enabled: true, source: '', source_name: 'Sigil' },
+				{ name: 'Accept', value: '*/*', enabled: true, source: '', source_name: 'Sigil' },
+				{ name: 'X-Team', value: 'identity', enabled: true, source: 'auth', source_name: 'Auth' }
+			];
 		case 'app_version':
 			return '0.1.0';
 		case 'globals_get':

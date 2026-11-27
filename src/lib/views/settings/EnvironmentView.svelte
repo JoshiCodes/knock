@@ -198,7 +198,7 @@
 						{#each [...rows, null] as r, i (i)}
 							<div class="group flex items-center gap-1 border-b border-line/60 py-0.5">
 								<div class="flex w-[30%] min-w-0">
-									<VarInput
+									<VarInput boxed
 										value={r?.name ?? ''}
 										placeholder="name"
 										oninput={(v) => {
@@ -211,13 +211,13 @@
 									{#if r?.secret}
 										<input
 											type="password"
-											class="k-field mono"
+											class="k-field mono !border-line !bg-input"
 											placeholder={r.source ? `•••••• ${sourceLabel[r.source]}` : 'not set: type a value'}
 											value={r.newSecret ?? ''}
 											oninput={(e) => (r.newSecret = (e.currentTarget as HTMLInputElement).value)}
 										/>
 									{:else}
-										<VarInput
+										<VarInput boxed
 											value={r?.value ?? ''}
 											placeholder="value"
 											oninput={(v) => {

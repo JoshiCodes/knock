@@ -194,23 +194,23 @@
 .k-field {
 	width: 100%;
 	min-width: 0;
-	background: transparent;
+	background: var(--k-input);
 	color: var(--k-text);
 	font-family: var(--ck-font-mono);
 	font-size: 12.5px;
 	padding: 4px 6px;
-	border-radius: 3px;
+	border-radius: 2px;
 	outline: none;
-	border: 1px solid transparent;
+	border: 1px solid var(--k-line);
 }
 .k-field:hover {
-	border-color: var(--k-line);
+	border-color: var(--ck-border-strong);
 }
 .k-field:focus {
 	border-color: var(--knock-cyan-deep);
-	background: var(--k-input);
 }
 .k-field::placeholder {
+	-webkit-text-fill-color: var(--k-text-subtle);
 	color: var(--k-text-subtle);
 }
 
