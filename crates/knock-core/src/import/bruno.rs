@@ -1,4 +1,4 @@
-//! Bruno collections: a folder with `bruno.json`, `.bru` request files,
+//! Bruno collections in the `.bru` format: `bruno.json` (optional), `.bru` request files,
 //! `folder.bru`, `collection.bru` and `environments/*.bru`.
 
 use super::{append_docs, looks_like_json, parse_query, pretty_json, scripts_doc, set_url, ImportReport, Writer};
@@ -171,13 +171,16 @@ fn unquote_key(k: &str) -> String {
 const METHODS: &[&str] = &["get", "post", "put", "patch", "delete", "options", "head", "connect", "trace"];
 
 pub fn import_bruno(src_dir: &Path, dest: &Path) -> Result<ImportReport> {
+    // bruno.json is optional: collections copied without it still have their .bru files.
     let manifest_path = src_dir.join("bruno.json");
-    let manifest: serde_json::Value = serde_json::from_str(
-        &fs::read_to_string(&manifest_path)
-            .with_context(|| format!("{} is not a Bruno collection (bruno.json missing)", src_dir.display()))?,
-    )
-    .context("bruno.json is not valid JSON")?;
-    let name = super::text(manifest.get("name"));
+    let manifest: serde_json::Value = if manifest_path.is_file() {
+        serde_json::from_str(&fs::read_to_string(&manifest_path)?).context("bruno.json is not valid JSON")?
+    } else {
+        serde_json::Value::Null
+    };
+    let name = Some(super::text(manifest.get("name")))
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| src_dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
     let ignore: Vec<String> = manifest
         .get("ignore")
         .and_then(|v| v.as_array())
@@ -192,7 +195,7 @@ pub fn import_bruno(src_dir: &Path, dest: &Path) -> Result<ImportReport> {
         let mut warnings = Vec::new();
         let auth = map_auth(&bru, &mut warnings);
         let headers = kv(bru.dict("headers"));
-        let vars = vars_map(bru.dict("vars:pre-request"));
+        let vars = w.protect_vars(vars_map(bru.dict("vars:pre-request")));
         let (docs, scripts) = misc_docs(&bru);
         w.report.scripts_skipped += scripts;
         w.manifest(|m| {

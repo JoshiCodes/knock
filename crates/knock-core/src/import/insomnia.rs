@@ -77,6 +77,7 @@ pub fn import_insomnia(json: &str, dest: &Path) -> Result<ImportReport> {
         }
     }
     let coll_vars: IndexMap<String, String> = coll_vars.into_iter().map(|(k, v)| (k, convert_vars(&v))).collect();
+    let coll_vars = w.protect_vars(coll_vars);
     w.manifest(|m| m.vars = coll_vars)?;
 
     let mut skipped: IndexMap<String, usize> = IndexMap::new();

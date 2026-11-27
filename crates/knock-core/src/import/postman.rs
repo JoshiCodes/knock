@@ -31,6 +31,7 @@ pub fn import_postman(json: &str, dest: &Path) -> Result<ImportReport> {
     if !scripts.is_empty() {
         append(&mut extra_docs, &scripts_doc("Postman", &scripts));
     }
+    let vars = w.protect_vars(vars);
     w.manifest(|m| {
         m.vars = vars;
         if !extra_docs.is_empty() {

@@ -19,7 +19,7 @@ fn yes() -> bool {
     true
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct KeyValue {
     pub name: String,
     #[serde(default)]
@@ -30,6 +30,13 @@ pub struct KeyValue {
     pub description: Option<String>,
     #[serde(flatten)]
     pub extra: Extra,
+}
+
+// Same defaults as the file format: switches that are on unless written.
+impl Default for KeyValue {
+    fn default() -> Self {
+        Self { name: String::new(), value: String::new(), enabled: true, description: None, extra: Extra::new() }
+    }
 }
 
 impl KeyValue {
@@ -71,7 +78,7 @@ fn format_version() -> u32 {
     FORMAT_VERSION
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CollectionSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proxy: Option<ProxySettings>,
@@ -84,6 +91,13 @@ pub struct CollectionSettings {
     pub cookies: bool,
     #[serde(flatten)]
     pub extra: Extra,
+}
+
+// Same defaults as the file format: switches that are on unless written.
+impl Default for CollectionSettings {
+    fn default() -> Self {
+        Self { proxy: None, ca_bundle: None, client_certs: Vec::new(), cookies: true, extra: Extra::new() }
+    }
 }
 
 impl CollectionSettings {
@@ -286,7 +300,7 @@ impl Body {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MultipartPart {
     pub name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -297,6 +311,13 @@ pub struct MultipartPart {
     pub content_type: Option<String>,
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub enabled: bool,
+}
+
+// Same defaults as the file format: switches that are on unless written.
+impl Default for MultipartPart {
+    fn default() -> Self {
+        Self { name: String::new(), value: String::new(), file: None, content_type: None, enabled: true }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -406,7 +427,7 @@ pub enum ExtractSource {
     Status,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ExtractRule {
     pub var: String,
     #[serde(default)]
@@ -421,6 +442,13 @@ pub struct ExtractRule {
     pub persist: bool,
 }
 
+// Same defaults as the file format: switches that are on unless written.
+impl Default for ExtractRule {
+    fn default() -> Self {
+        Self { var: String::new(), from: ExtractSource::default(), path: String::new(), enabled: true, persist: false }
+    }
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AssertTarget {
@@ -433,7 +461,7 @@ pub enum AssertTarget {
     Body,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AssertRule {
     pub on: AssertTarget,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -456,6 +484,25 @@ pub struct AssertRule {
     pub lt: Option<f64>,
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub enabled: bool,
+}
+
+// Same defaults as the file format: switches that are on unless written.
+impl Default for AssertRule {
+    fn default() -> Self {
+        Self {
+            on: AssertTarget::default(),
+            path: None,
+            equals: None,
+            not_equals: None,
+            contains: None,
+            exists: None,
+            type_is: None,
+            matches: None,
+            gt: None,
+            lt: None,
+            enabled: true,
+        }
+    }
 }
 
 // ---------------------------------------------------------------- auth
@@ -676,6 +723,24 @@ futureField:
             }
             _ => panic!(),
         }
+    }
+
+    #[test]
+    fn rust_defaults_match_file_defaults() {
+        let kv: KeyValue = serde_yaml_ng::from_str("name: a").unwrap();
+        assert_eq!(KeyValue { name: "a".into(), ..Default::default() }, kv);
+        let cs: CollectionSettings = serde_yaml_ng::from_str("{}").unwrap();
+        assert_eq!(CollectionSettings::default(), cs);
+        assert!(CollectionSettings::default().cookies);
+        let mp: MultipartPart = serde_yaml_ng::from_str("name: f").unwrap();
+        assert_eq!(MultipartPart { name: "f".into(), ..Default::default() }, mp);
+        let ex: ExtractRule = serde_yaml_ng::from_str("var: x").unwrap();
+        assert_eq!(ExtractRule { var: "x".into(), ..Default::default() }, ex);
+        let ar: AssertRule = serde_yaml_ng::from_str("on: status").unwrap();
+        assert_eq!(AssertRule::default(), ar);
+        // A fresh manifest writes no settings block at all.
+        let out = serde_yaml_ng::to_string(&Manifest { name: "x".into(), ..Default::default() }).unwrap();
+        assert!(!out.contains("settings"), "{out}");
     }
 
     #[test]

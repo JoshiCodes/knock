@@ -691,10 +691,7 @@ pub fn import_source(app: AppHandle, state: State<'_, AppState>, source: String,
     let src = PathBuf::from(&source);
     let dest_path = PathBuf::from(&dest);
     let report = if src.is_dir() {
-        if !src.join("bruno.json").exists() {
-            return Err("this folder is not a Bruno collection (no bruno.json)".into());
-        }
-        importer::import_bruno(&src, &dest_path).map_err(errx)?
+        importer::import_folder(&src, &dest_path).map_err(errx)?
     } else {
         let text = std::fs::read_to_string(&src).map_err(|e| format!("{source}: {e}"))?;
         import_text_into(&text, &dest_path)?

@@ -485,7 +485,7 @@ async fn auth(cmd: AuthCmd) -> Result<i32> {
 fn import(source: &Path, dest: &Path) -> Result<i32> {
     use knock_core::import::{self, Kind};
     let report = if source.is_dir() {
-        import::import_bruno(source, dest)?
+        import::import_folder(source, dest)?
     } else {
         let text = if source == Path::new("-") {
             let mut s = String::new();

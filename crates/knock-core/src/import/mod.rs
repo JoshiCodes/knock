@@ -9,6 +9,7 @@ pub mod bruno;
 pub mod curl;
 pub mod insomnia;
 pub mod openapi;
+pub mod opencollection;
 pub mod postman;
 
 use crate::collection::{read_yaml, slugify, Collection, ENV_DIR, MANIFEST};
@@ -22,6 +23,7 @@ pub use bruno::import_bruno;
 pub use curl::parse_curl;
 pub use insomnia::import_insomnia;
 pub use openapi::import_openapi;
+pub use opencollection::import_opencollection;
 pub use postman::{import_postman, import_postman_environment};
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -87,6 +89,7 @@ pub(crate) struct Writer {
     pub report: ImportReport,
     /// Credentials pulled out of auth configs, name -> value.
     secrets: IndexMap<String, String>,
+    auth_secrets_noted: bool,
 }
 
 impl Writer {
@@ -110,6 +113,7 @@ impl Writer {
             c,
             report,
             secrets: IndexMap::new(),
+            auth_secrets_noted: false,
         })
     }
 
@@ -180,10 +184,38 @@ impl Writer {
         Ok(id)
     }
 
+    /// Collection variables whose names point to credentials (cookies,
+    /// sessions, tokens, keys, passwords) keep their name, but their value
+    /// moves to the gitignored secrets file and the variable points there.
+    pub fn protect_vars(&mut self, vars: IndexMap<String, String>) -> IndexMap<String, String> {
+        let mut moved = Vec::new();
+        let out = vars
+            .into_iter()
+            .map(|(k, v)| {
+                if sensitive_name(&k) && !v.is_empty() && !v.contains("{{") {
+                    self.secrets.insert(k.clone(), v);
+                    moved.push(k.clone());
+                    let reference = format!("{{{{secret.{k}}}}}");
+                    (k, reference)
+                } else {
+                    (k, v)
+                }
+            })
+            .collect();
+        if !moved.is_empty() {
+            self.report.warnings.push(format!(
+                "variables that look like credentials ({}) were moved to the secrets file; requests use them as before",
+                moved.join(", ")
+            ));
+        }
+        out
+    }
+
     fn secure(&mut self, auth: &mut Auth, prefix: &str) {
         let before = self.secrets.len();
         externalize_secrets(auth, prefix, &mut self.secrets);
-        if self.secrets.len() > before && before == 0 {
+        if self.secrets.len() > before && !self.auth_secrets_noted {
+            self.auth_secrets_noted = true;
             self.report.warnings.push(
                 "credentials found in auth settings were moved to the environments' secrets files (gitignored)".into(),
             );
@@ -233,6 +265,14 @@ impl Writer {
         }
         Ok(())
     }
+}
+
+/// Variable names that usually hold credentials.
+pub(crate) fn sensitive_name(name: &str) -> bool {
+    let n = name.to_ascii_lowercase().replace(['-', '.'], "_");
+    ["secret", "password", "passwd", "token", "cookie", "session", "apikey", "api_key", "private_key", "credential"]
+        .iter()
+        .any(|w| n.contains(w))
 }
 
 /// Auth fields that hold credentials, per auth type.
@@ -503,4 +543,51 @@ mod tests {
         let Auth::Config(cfg) = b else { panic!() };
         assert_eq!(cfg.str("token"), Some("{{token}}"));
     }
+}
+
+fn has_bru_files(dir: &Path, depth: u32) -> bool {
+    let Ok(rd) = std::fs::read_dir(dir) else { return false };
+    rd.filter_map(|e| e.ok()).any(|e| {
+        let p = e.path();
+        if p.is_dir() {
+            depth > 0 && !e.file_name().to_string_lossy().starts_with('.') && has_bru_files(&p, depth - 1)
+        } else {
+            p.extension().is_some_and(|x| x == "bru")
+        }
+    })
+}
+
+fn is_bruno_dir(dir: &Path) -> bool {
+    opencollection::is_opencollection(dir) || dir.join("bruno.json").is_file() || has_bru_files(dir, 3)
+}
+
+/// Imports a collection folder: Bruno's YAML format (opencollection.yml) or
+/// the classic `.bru` format, with or without bruno.json.
+pub fn import_folder(src: &Path, dest: &Path) -> Result<ImportReport> {
+    if opencollection::is_opencollection(src) {
+        return import_opencollection(src, dest);
+    }
+    if src.join("bruno.json").is_file() || has_bru_files(src, 3) {
+        return import_bruno(src, dest);
+    }
+    // A folder that holds several collections (Bruno's workspace folder).
+    let inner: Vec<String> = std::fs::read_dir(src)
+        .map(|rd| {
+            rd.filter_map(|e| e.ok())
+                .filter(|e| e.path().is_dir() && is_bruno_dir(&e.path()))
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default();
+    if !inner.is_empty() {
+        bail!(
+            "{} holds several collections ({}). Choose one of those folders",
+            src.display(),
+            inner.join(", ")
+        );
+    }
+    bail!(
+        "{} is not a Bruno collection: no opencollection.yml, bruno.json or .bru files found",
+        src.display()
+    )
 }
