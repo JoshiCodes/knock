@@ -1,0 +1,31 @@
+[package]
+name = "knock-core"
+description = "Request engine, auth, variables and collection format for knock"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml_ng.workspace = true
+indexmap.workspace = true
+tokio.workspace = true
+reqwest.workspace = true
+url.workspace = true
+base64.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+rand.workspace = true
+sha2.workspace = true
+tracing.workspace = true
+regex = "1"
+serde_json_path = "0.7"
+percent-encoding = "2"
+cookie_store = { version = "0.22", features = ["serde_json"] }
+bytes = "1"
+futures-util = "0.3"
+http = "1"
+keyring = { version = "3.6", features = ["sync-secret-service", "crypto-rust", "apple-native", "windows-native"] }
