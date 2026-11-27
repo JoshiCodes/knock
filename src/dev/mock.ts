@@ -1,0 +1,222 @@
+// Dev only: a stand-in for the Tauri bridge so the UI runs in a plain browser
+// (`npm run dev`, then open http://localhost:1420/?mock). Used for screenshots
+// and design work; never part of a build.
+
+const json = (v: unknown) => JSON.parse(JSON.stringify(v));
+
+const tree = {
+	id: '',
+	name: 'Sigil',
+	children: [
+		{
+			node: 'folder',
+			id: 'openid-discovery',
+			name: 'OpenID Discovery',
+			children: [
+				{ node: 'request', id: 'openid-discovery/openid-configuration.yaml', name: 'OpenID Configuration', type: 'http', method: 'GET' },
+				{ node: 'request', id: 'openid-discovery/openid-jwks.yaml', name: 'OpenID JWKs', type: 'http', method: 'GET' }
+			]
+		},
+		{
+			node: 'folder',
+			id: 'auth',
+			name: 'Auth',
+			children: [
+				{ node: 'request', id: 'auth/login.yaml', name: 'Login', type: 'http', method: 'POST' },
+				{ node: 'request', id: 'auth/user-info.yaml', name: 'User Info', type: 'http', method: 'GET' }
+			]
+		},
+		{ node: 'folder', id: 'users', name: 'Users', children: [
+			{ node: 'request', id: 'users/create-user.yaml', name: 'Create user', type: 'http', method: 'POST' },
+			{ node: 'request', id: 'users/update-user.yaml', name: 'Update user', type: 'http', method: 'PATCH' },
+			{ node: 'request', id: 'users/delete-user.yaml', name: 'Delete user', type: 'http', method: 'DELETE' },
+			{ node: 'request', id: 'users/search.gql.yaml', name: 'Search', type: 'graphql', method: 'POST' }
+		] },
+		{ node: 'request', id: 'events.ws.yaml', name: 'Events', type: 'ws', method: 'GET' }
+	]
+};
+
+const collection = {
+	id: 'demo',
+	root: '/home/you/projects/sigil/knock',
+	name: 'Sigil',
+	tree,
+	environments: [
+		{ id: 'local', name: 'local', color: '#2EC4F1', protected: false },
+		{ id: 'prod', name: 'Production', color: '#FF5C5C', protected: true }
+	],
+	problems: []
+};
+
+const requests: Record<string, unknown> = {
+	'auth/login.yaml': {
+		name: 'Login',
+		type: 'http',
+		method: 'POST',
+		url: '{{BASE}}/api/login?remember=true',
+		params: { query: [{ name: 'remember', value: 'true' }], path: {} },
+		headers: [
+			{ name: 'Origin', value: '{{BASE}}' },
+			{ name: 'Accept', value: 'application/json' }
+		],
+		auth: 'inherit',
+		body: {
+			type: 'json',
+			content:
+				'{\n  "username": "alice",\n  "password": "{{secret.password}}",\n  "remember": true,\n  "device": {\n    "id": "{{$uuid}}",\n    "name": "knock on CachyOS",\n    "trusted": false\n  },\n  "scopes": ["openid", "profile"],\n  "maxAge": {{sessionMinutes}}\n}'
+		},
+		extract: [{ var: 'token', from: 'json', path: '$.access_token' }],
+		assert: [
+			{ on: 'status', equals: 200 },
+			{ on: 'json', path: '$.user.id', exists: true },
+			{ on: 'time', lt: 500 }
+		]
+	}
+};
+
+const response = {
+	output: {
+		request: {
+			method: 'POST',
+			url: 'http://localhost:5173/api/login?remember=true',
+			headers: [
+				['Origin', 'http://localhost:5173'],
+				['Content-Type', 'application/json']
+			],
+			body: '{}'
+		},
+		response: {
+			status: 200,
+			status_text: 'OK',
+			http_version: '1.1',
+			url: 'http://localhost:5173/api/login?remember=true',
+			headers: [
+				['content-type', 'application/json; charset=utf-8'],
+				['set-cookie', 'sigil_session=7a2…; Path=/; HttpOnly; SameSite=Lax'],
+				['x-request-id', '01JDX4Z8T9K3']
+			],
+			cookies: [{ name: 'sigil_session', value: '7a2LqAoHcJz2', domain: 'localhost', path: '/', expires: null, secure: false, http_only: true, same_site: 'Lax' }],
+			size: 734,
+			header_size: 212,
+			content_type: 'application/json',
+			timings: { ttfb_ms: 38.2, download_ms: 1.4, total_ms: 41.7, redirect_ms: 0 },
+			redirects: [],
+			remote_addr: '127.0.0.1:5173',
+			body_file: null
+		},
+		auth: { kind: 'none', origin: null, source: null, steps: [], sent: [], warnings: [], flow_id: null },
+		asserts: [
+			{ index: 0, label: 'status equals', passed: true, expected: '200', actual: '200' },
+			{ index: 1, label: 'json $.user.id exists', passed: true, expected: 'true', actual: '"u_8f2"' },
+			{ index: 2, label: 'response time (ms) <', passed: true, expected: '500', actual: '42' }
+		],
+		extracted: [{ var: 'token', value: 'eyJhbGciOi…', persist: false, error: null }],
+		error: null,
+		missing: [],
+		retried: false
+	},
+	body_id: 'b1',
+	history_id: 1,
+	body_file: null
+};
+
+const responseBody = JSON.stringify(
+	{
+		access_token: 'eyJhbGciOiJSUzI1NiIsImtpZCI6ImsxIn0.eyJzdWIiOiJ1XzhmMiJ9.c2ln',
+		token_type: 'Bearer',
+		expires_in: 900,
+		user: { id: 'u_8f2', name: 'Alice Liddell', email: 'alice@example.com', roles: ['admin', 'editor'], createdAt: '2026-03-14T09:26:53Z', quota: 12345678901234567890 },
+		session: { id: 's_19c', idleTimeout: 1800, mfa: false }
+	},
+	null,
+	2
+);
+
+const vars = [
+	{ name: 'BASE', value: 'http://localhost:5173', scope: 'environment', source: 'local', secret: false, problem: null },
+	{ name: 'sessionMinutes', value: '480', scope: 'collection', source: 'knock.yaml', secret: false, problem: null },
+	{ name: 'token', value: 'eyJhbGciOi…', scope: 'runtime', source: 'runtime', secret: false, problem: null }
+];
+
+const history = [
+	{ id: 3, at: new Date(Date.now() - 60_000).toISOString(), collection: 'demo', request_id: 'auth/login.yaml', name: 'Login', method: 'POST', url: 'http://localhost:5173/api/login', status: 200, duration_ms: 41.7, size: 734, error: null, has_body: true },
+	{ id: 2, at: new Date(Date.now() - 600_000).toISOString(), collection: 'demo', request_id: null, name: 'User Info', method: 'GET', url: 'http://localhost:8080/oauth2/userinfo', status: 401, duration_ms: 12, size: 64, error: null, has_body: true },
+	{ id: 1, at: new Date(Date.now() - 3_600_000).toISOString(), collection: 'demo', request_id: null, name: 'Delete user', method: 'DELETE', url: 'http://localhost:5173/api/users/7', status: 204, duration_ms: 18, size: 0, error: null, has_body: false }
+];
+
+function handle(cmd: string, args: Record<string, unknown>): unknown {
+	switch (cmd) {
+		case 'collection_open':
+		case 'collection_get':
+			return json(collection);
+		case 'recent_collections':
+			return ['/home/you/projects/sigil/knock', '/home/you/work/billing-api/knock'];
+		case 'request_get':
+			return json(
+				requests[args.id as string] ?? {
+					name: String(args.id).split('/').pop()?.replace(/\.(gql|ws)?\.?yaml$/, ''),
+					type: 'http',
+					method: 'GET',
+					url: '{{BASE}}/api/' + String(args.id).replace(/\.yaml$/, ''),
+					auth: 'inherit'
+				}
+			);
+		case 'vars_list':
+			return { vars, dynamic: [['$uuid', 'Random UUID v4'], ['$timestamp', 'Unix time in seconds']] };
+		case 'request_send':
+			return new Promise((r) => setTimeout(() => r(json(response)), 350));
+		case 'response_body':
+			return new TextEncoder().encode(responseBody).buffer;
+		case 'request_preview':
+			return { request: response.output.request, auth: response.output.auth, missing: [], error: null };
+		case 'history_list':
+			return history;
+		case 'env_get':
+			return { name: args.id === 'prod' ? 'Production' : 'local', vars: { BASE: 'http://localhost:5173', clientId: 'knock', clientSecret: { secret: true } } };
+		case 'env_secrets':
+			return [{ name: 'clientSecret', source: 'keyring', value: '••••' }];
+		case 'manifest_get':
+			return { version: 1, name: 'Sigil', id: 'demo', auth: { type: 'oauth2', issuer: '{{BASE}}/realms/default', client_id: 'test', client_secret: '{{secret.clientSecret}}', scopes: 'openid profile email' }, headers: [], vars: { sessionMinutes: '480' } };
+		case 'oauth_status':
+			return { key: 'oauth:demo', redirect_uri: 'http://127.0.0.1:53127/callback', token: null, flows: [], logout_url: null };
+		case 'app_version':
+			return '0.1.0';
+		case 'globals_get':
+			return {};
+		case 'runtime_list':
+			return { token: 'eyJhbGciOi…' };
+		case 'cookies_list':
+			return response.output.response.cookies;
+		case 'setting_get':
+			return null;
+		case 'path_params':
+			return [];
+		case 'plugin:window|is_maximized':
+			return false;
+		default:
+			if (cmd.startsWith('plugin:event|')) return 0;
+			if (cmd.startsWith('plugin:')) return null;
+			return null;
+	}
+}
+
+let cb = 0;
+const w = window as unknown as Record<string, unknown>;
+w.__TAURI_INTERNALS__ = {
+	metadata: { currentWindow: { label: 'main' }, currentWebview: { windowLabel: 'main', label: 'main' } },
+	transformCallback: () => ++cb,
+	unregisterCallback: () => {},
+	convertFileSrc: (p: string) => p,
+	invoke: async (cmd: string, args: Record<string, unknown> = {}) => handle(cmd, args)
+};
+w.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
+
+try {
+	if (!localStorage.getItem('knock.open')) {
+		localStorage.setItem('knock.open', JSON.stringify([collection.root]));
+		localStorage.setItem('knock.tabs', JSON.stringify([{ kind: 'request', col: 'demo', id: 'auth/login.yaml' }]));
+		localStorage.setItem('knock.expanded', JSON.stringify(['demo:auth', 'demo:users']));
+	}
+} catch {
+	/* storage blocked */
+}

@@ -75,7 +75,7 @@
 				<span class="mono text-[12px] text-fg-muted" title="Body size">{formatBytes(resp.size)}</span>
 				<span class="mono text-[12px] text-fg-subtle">HTTP/{resp.http_version}</span>
 				{#if assertsTotal}
-					<button class="mono text-[12px] {assertsPassed === assertsTotal ? 'text-ok' : 'text-delete'}" onclick={() => (section = 'tests')}>
+					<button class="mono text-[12px] {assertsPassed === assertsTotal ? 'text-ok' : 'text-delete'} hover:underline" onclick={() => (section = 'tests')}>
 						{assertsPassed}/{assertsTotal} tests
 					</button>
 				{/if}

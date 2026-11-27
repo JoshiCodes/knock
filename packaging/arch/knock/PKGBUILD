@@ -4,7 +4,7 @@ pkgver=0.1.0
 pkgrel=1
 pkgdesc="Offline desktop API client for REST, GraphQL and WebSocket with plain-file collections"
 arch=('x86_64')
-url="https://git.joshicodes.de/JoshiCodes/knock"
+url="https://github.com/JoshiCodes/knock"
 license=('MIT')
 depends=('webkit2gtk-4.1' 'gtk3' 'libsecret' 'hicolor-icon-theme')
 makedepends=('rust' 'cargo' 'nodejs' 'npm' 'git')
@@ -12,30 +12,30 @@ optdepends=('kwallet: store secrets in KWallet' 'gnome-keyring: store secrets in
 conflicts=('knock-bin')
 # aws-lc and sqlite are C; makepkg's LTO flags produce objects the Rust linker cannot read.
 options=('!lto')
-source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('SKIP')
 
 prepare() {
-	cd "$pkgname"
+	cd "$pkgname-$pkgver"
 	export RUSTUP_TOOLCHAIN=stable
 	cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
 	npm ci
 }
 
 build() {
-	cd "$pkgname"
+	cd "$pkgname-$pkgver"
 	export RUSTUP_TOOLCHAIN=stable
 	npm run build
 	cargo build --frozen --release -p knock-app -p knock-cli --features knock-app/custom-protocol
 }
 
 check() {
-	cd "$pkgname"
+	cd "$pkgname-$pkgver"
 	cargo test --frozen --release -p knock-core
 }
 
 package() {
-	cd "$pkgname"
+	cd "$pkgname-$pkgver"
 	install -Dm755 target/release/knock-app "$pkgdir/usr/bin/knock-app"
 	install -Dm755 target/release/knock "$pkgdir/usr/bin/knock"
 	install -Dm644 packaging/linux/knock-app.desktop "$pkgdir/usr/share/applications/knock-app.desktop"

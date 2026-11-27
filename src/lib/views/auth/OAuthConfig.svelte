@@ -375,7 +375,7 @@
 				<span class="text-[12px] text-fg">{mode === 'manual' ? 'Paste the URL of the page you landed on, or just the code:' : 'Waiting for the knock:// link. If the browser does not hand it over, paste the URL here:'}</span>
 				<div class="flex gap-2">
 					<input class="k-field mono flex-1 !border-line !bg-panel" bind:value={pasted} placeholder="https://…?code=…&state=…" onkeydown={(e) => e.key === 'Enter' && sendPasted()} />
-					<button class="rounded bg-accent px-3 text-[12px] font-bold text-accent-fg" onclick={sendPasted}>Continue</button>
+					<button class="rounded bg-accent px-3 text-[12px] font-bold text-accent-fg hover:bg-accent-hover" onclick={sendPasted}>Continue</button>
 					<button class="px-2 text-[12px] text-fg-muted hover:text-fg" onclick={cancel}>Cancel</button>
 				</div>
 			</div>

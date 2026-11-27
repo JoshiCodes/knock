@@ -204,7 +204,7 @@
 		<div class="absolute left-0 top-full z-50 mt-1 max-h-64 min-w-[240px] overflow-auto rounded border border-line bg-input py-1 shadow-lg">
 			{#each menu.items as item, i}
 				<button
-					class="flex w-full items-baseline gap-3 px-2.5 py-1 text-left {i === menu.index ? 'bg-accent-soft text-strong' : 'text-fg'}"
+					class="flex w-full items-baseline gap-3 px-2.5 py-1 text-left {i === menu.index ? 'bg-accent-soft text-strong' : 'text-fg'} hover:bg-hover/40"
 					onmousedown={(e) => {
 						e.preventDefault();
 						pick(i);

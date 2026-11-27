@@ -62,7 +62,7 @@
 					<div class="mono text-[12px] text-fg-subtle">{id}/folder.yaml</div>
 				</div>
 				<button class="rounded px-3 py-1.5 text-fg-muted hover:text-fg" onclick={() => dialogs.runner(col, id)}>Run folder</button>
-				<button class="rounded bg-accent px-4 py-1.5 font-bold text-accent-fg disabled:opacity-40" disabled={!dirty} onclick={save}>Save</button>
+				<button class="rounded bg-accent px-4 py-1.5 font-bold text-accent-fg disabled:opacity-40 hover:bg-accent-hover" disabled={!dirty} onclick={save}>Save</button>
 			</div>
 			<section>
 				<h2 class="k-label mb-2">Auth</h2>

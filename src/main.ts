@@ -1,13 +1,5 @@
 import { mount } from 'svelte';
 import './app.css';
-import App from './App.svelte';
-import DebugWindow from './DebugWindow.svelte';
-
-const debugId = new URLSearchParams(location.hash.slice(1)).get('debug');
-const target = document.getElementById('app')!;
-const app = debugId ? mount(DebugWindow, { target, props: { id: debugId } }) : mount(App, { target });
-
-export default app;
 
 try {
 	const scale = Number(localStorage.getItem('knock.fontScale') ?? 100);
@@ -15,3 +7,21 @@ try {
 } catch {
 	/* storage blocked */
 }
+
+async function start() {
+	// Dev only: run the UI in a plain browser with a fake backend.
+	if (import.meta.env.DEV && new URLSearchParams(location.search).has('mock')) {
+		await import('./dev/mock');
+	}
+	const target = document.getElementById('app')!;
+	const debugId = new URLSearchParams(location.hash.slice(1)).get('debug');
+	if (debugId) {
+		const { default: DebugWindow } = await import('./DebugWindow.svelte');
+		mount(DebugWindow, { target, props: { id: debugId } });
+	} else {
+		const { default: App } = await import('./App.svelte');
+		mount(App, { target });
+	}
+}
+
+start();

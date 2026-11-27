@@ -1,8 +1,8 @@
 name: release
 
-# Runs on the GitHub mirror only (Gitea uses .gitea/workflows). macOS and
-# Windows minutes are expensive on private repositories, so this runs for
-# tags and on demand, not on every push.
+# Push a tag vX.Y.Z (scripts/release.sh does it) and this builds every
+# platform and publishes a GitHub release. Manual runs build without
+# releasing; pick platforms to save macOS and Windows minutes.
 on:
   push:
     tags: ['v*']
@@ -129,13 +129,21 @@ jobs:
       - uses: actions/download-artifact@v5
         with:
           path: artifacts
-      - name: Attach to the GitHub release
+          merge-multiple: true
+      - name: Checksums
+        run: |
+          cd artifacts
+          sha256sum * > SHA256SUMS
+          cat SHA256SUMS
+      - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           pre=""
           case "$TAG" in *-*) pre="--prerelease";; esac
-          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "$TAG" --notes "" $pre
-          find artifacts -type f -exec gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber {} +
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber artifacts/*
+          else
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "knock ${TAG#v}" --generate-notes $pre artifacts/*
+          fi

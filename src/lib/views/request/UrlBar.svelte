@@ -89,7 +89,7 @@
 
 	{#if req.type !== 'ws'}
 		{#if tab.sending}
-			<button class="flex h-8 items-center gap-2 rounded border border-line bg-hover px-4 font-bold text-strong" onclick={() => cancelTab(tab)}>
+			<button class="flex h-8 items-center gap-2 rounded border border-line bg-hover px-4 font-bold text-strong hover:border-border-strong" onclick={() => cancelTab(tab)}>
 				<Icon name="stop" size={12} />
 				Cancel
 			</button>

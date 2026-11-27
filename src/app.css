@@ -141,8 +141,42 @@
 		font-family: var(--ck-font-mono);
 		font-weight: 500;
 	}
-	button {
-		cursor: default;
+	/* Everything clickable shows the hand; disabled controls say so. */
+	button,
+	a[href],
+	select,
+	summary,
+	[role='button'],
+	[role='tab'],
+	[role='treeitem'],
+	[role='radio'],
+	[role='switch'],
+	[role='menuitem'],
+	[role='option'],
+	input[type='checkbox'],
+	input[type='radio'],
+	label:has(> input[type='checkbox']),
+	label:has(> input[type='radio']) {
+		cursor: pointer;
+	}
+	button:disabled,
+	select:disabled,
+	input:disabled,
+	[aria-disabled='true'] {
+		cursor: not-allowed;
+	}
+	input:not([type='checkbox']):not([type='radio']),
+	textarea {
+		cursor: text;
+	}
+	button,
+	[role='tab'],
+	[role='treeitem'] {
+		transition:
+			background-color 90ms ease,
+			color 90ms ease,
+			border-color 90ms ease,
+			opacity 90ms ease;
 	}
 }
 

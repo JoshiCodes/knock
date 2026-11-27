@@ -71,7 +71,7 @@
 				<div class="k-label px-2 pb-1 pt-3">{root.name}</div>
 				{#each fieldsOf(root).filter((f) => f.name.toLowerCase().includes(filter.toLowerCase())) as f}
 					<div class="group flex items-baseline gap-1 rounded px-2 py-1 hover:bg-hover/50">
-						<button class="mono min-w-0 flex-1 truncate text-left text-get" onclick={() => stack.push(getNamedType(f.type).name)} title={f.description ?? ''}>
+						<button class="mono min-w-0 flex-1 truncate text-left text-get hover:underline" onclick={() => stack.push(getNamedType(f.type).name)} title={f.description ?? ''}>
 							{f.name}<span class="text-fg-subtle">: {typeLabel(f.type)}</span>
 						</button>
 						<button class="shrink-0 text-[11px] text-accent opacity-0 group-hover:opacity-100" onclick={() => oninsert(skeleton(root, f))}>use</button>

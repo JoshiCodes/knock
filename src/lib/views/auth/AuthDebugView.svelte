@@ -117,7 +117,7 @@
 					<span class="absolute left-0 top-1 grid size-[19px] place-items-center rounded-full border {isFirstError ? 'border-delete bg-delete/15' : 'border-line bg-panel'}">
 						<Icon name={mk.icon} size={11} class={mk.cls} stroke={2} />
 					</span>
-					<button class="flex w-full items-baseline gap-2 py-1 text-left" onclick={() => (open[`${i}`] = !open[`${i}`])}>
+					<button class="flex w-full items-baseline gap-2 py-1 text-left hover:bg-hover/40" onclick={() => (open[`${i}`] = !open[`${i}`])}>
 						<span class="{s.status === 'error' ? 'font-bold text-delete' : s.status === 'skipped' ? 'text-fg-muted' : 'text-fg'}">{s.title}</span>
 						<span class="min-w-0 flex-1 truncate text-fg-muted">{m(s.summary)}</span>
 						<span class="mono shrink-0 text-[11px] text-fg-subtle">{s.duration_ms ? formatMs(s.duration_ms) : ''}</span>
@@ -141,7 +141,7 @@
 									{#if s.data.url}
 										<div class="flex items-start gap-2 border-b border-line px-2 py-1.5">
 											<span class="mono min-w-0 flex-1 break-all text-[12px]">{m(s.data.url)}</span>
-											<button class="shrink-0 text-[11px] text-accent" onclick={() => copy(String((s.data as { url: string }).url))}>copy</button>
+											<button class="shrink-0 text-[11px] text-accent hover:underline" onclick={() => copy(String((s.data as { url: string }).url))}>copy</button>
 										</div>
 									{/if}
 									{#each s.data.params as [k, v]}
@@ -162,11 +162,11 @@
 								{@const x = s.exchange}
 								<div class="grid grid-cols-1 gap-2 xl:grid-cols-2">
 									<div class="rounded border border-line">
-										<div class="flex items-center border-b border-line px-2 py-1"><span class="k-label flex-1">Request</span><button class="text-[11px] text-accent" onclick={() => copy(x.curl, 'cURL copied')}>Copy as cURL</button></div>
+										<div class="flex items-center border-b border-line px-2 py-1"><span class="k-label flex-1">Request</span><button class="text-[11px] text-accent hover:underline" onclick={() => copy(x.curl, 'cURL copied')}>Copy as cURL</button></div>
 										<pre class="mono max-h-72 overflow-auto whitespace-pre-wrap break-all p-2 text-[11.5px]">{m(exchangeText(x, 'req'))}</pre>
 									</div>
 									<div class="rounded border border-line">
-										<div class="flex items-center border-b border-line px-2 py-1"><span class="k-label flex-1">Response</span><button class="text-[11px] text-accent" onclick={() => copy(exchangeText(x, 'res'))}>copy</button></div>
+										<div class="flex items-center border-b border-line px-2 py-1"><span class="k-label flex-1">Response</span><button class="text-[11px] text-accent hover:underline" onclick={() => copy(exchangeText(x, 'res'))}>copy</button></div>
 										<pre class="mono max-h-72 overflow-auto whitespace-pre-wrap break-all p-2 text-[11.5px]">{m(exchangeText(x, 'res'))}</pre>
 									</div>
 								</div>

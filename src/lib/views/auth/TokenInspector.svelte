@@ -100,7 +100,7 @@
 		{#if signature}<span class="text-[11px] {signature === 'valid' ? 'text-ok' : 'text-delete'}">signature {signature}</span>{/if}
 		<span class="flex-1"></span>
 		<button
-			class="text-[11px] text-accent"
+			class="text-[11px] text-accent hover:underline"
 			onclick={() => {
 				navigator.clipboard.writeText(token);
 				toast.success('Token copied');
