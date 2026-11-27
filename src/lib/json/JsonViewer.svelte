@@ -8,8 +8,14 @@
 		/** Text search; matching rows are revealed and highlighted. */
 		search?: string;
 		onuse?: (node: JNode) => void;
+		/** Chaining helpers, offered only where the path is meaningful (the full response). */
+		onextract?: (path: string, key: string | null) => void;
+		onassert?: (path: string, node: JNode) => void;
+		ondecode?: (token: string) => void;
 	}
-	let { root, search = '', onuse }: Props = $props();
+	let { root, search = '', onuse, onextract, onassert, ondecode }: Props = $props();
+
+	const isJwt = (n: JNode) => n.kind === 'string' && /^eyJ[\w-]+\.[\w-]+\.[\w-]*$/.test(n.value);
 
 	const ROW = 22;
 	let collapsed = $state(new Set<number>());
@@ -183,6 +189,15 @@
 					<span class="ml-auto hidden shrink-0 items-center gap-2 pl-3 font-sans text-[11px] group-hover:flex">
 						<button class="text-fg-subtle hover:text-fg" onclick={(e) => (e.stopPropagation(), copyPath(n))}>path</button>
 						<button class="text-fg-subtle hover:text-fg" onclick={(e) => (e.stopPropagation(), copyValue(n))}>copy</button>
+						{#if ondecode && isJwt(n) && n.kind === 'string'}
+							<button class="text-accent hover:underline" onclick={(e) => (e.stopPropagation(), ondecode(n.value))}>decode</button>
+						{/if}
+						{#if onextract && r.depth > 0}
+							<button class="text-fg-subtle hover:text-fg" title="Store this value in a variable for the next request" onclick={(e) => (e.stopPropagation(), onextract(pathTo(root, n.id) ?? '$', r.key))}>extract</button>
+						{/if}
+						{#if onassert && r.depth > 0}
+							<button class="text-fg-subtle hover:text-fg" title="Check this value on every send" onclick={(e) => (e.stopPropagation(), onassert(pathTo(root, n.id) ?? '$', n))}>assert</button>
+						{/if}
 						{#if onuse && (n.kind === 'object' || n.kind === 'array')}
 							<button class="text-accent hover:underline" onclick={(e) => (e.stopPropagation(), onuse(n))}>use as body</button>
 						{/if}

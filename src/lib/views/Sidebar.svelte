@@ -52,6 +52,11 @@
 		});
 	});
 
+	function collapseAll() {
+		expanded = new Set([...expanded].filter((k) => k.startsWith('closed:')));
+		persistExpanded();
+	}
+
 	function persistExpanded() {
 		localStorage.setItem('knock.expanded', JSON.stringify([...expanded]));
 	}
@@ -368,6 +373,9 @@
 		<button class="px-1.5 py-1 k-label {panel === 'history' ? '!text-fg' : 'hover:!text-fg-muted'}" onclick={() => (panel = 'history')}>History</button>
 		<div class="flex-1"></div>
 		{#if panel === 'tree'}
+			<button class="grid size-7 place-items-center rounded text-fg-muted hover:bg-hover hover:text-fg" title="Collapse all folders" onclick={collapseAll}>
+				<Icon name="chevron-up" />
+			</button>
 			<DropdownMenu label="New" placement="bottom-end">
 				{#snippet trigger(attrs)}
 					<button {...attrs} class="grid size-7 place-items-center rounded text-fg-muted hover:bg-hover hover:text-fg" title="New">

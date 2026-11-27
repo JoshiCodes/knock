@@ -9,6 +9,9 @@
 	import { formatBytes } from '$lib/request';
 	import type { Tab } from '$lib/state/workspace.svelte';
 	import DiffView from './DiffView.svelte';
+	import TokenInspector from '$lib/views/auth/TokenInspector.svelte';
+	import { Modal, toast } from '@joshicodes/cock';
+	import type { Json } from '$lib/types';
 	import type { Lang } from '$lib/editor/cm';
 
 	let { tab }: { tab: Tab } = $props();
@@ -93,6 +96,35 @@
 		if ((kind === 'image' || kind === 'pdf') && mode === 'pretty') mode = 'preview';
 	});
 
+	let jwt = $state<string | null>(null);
+
+	/** Adds an extract rule for a JSON value, named after its key. */
+	function extract(path: string, key: string | null) {
+		if (!tab.draft) return;
+		let name = (key ?? path.split(/[.[\]"]+/).filter(Boolean).pop() ?? 'value').replace(/[^\w]/g, '_');
+		if (/^\d/.test(name)) name = `v_${name}`;
+		tab.draft.extract ??= [];
+		if (tab.draft.extract.some((x) => x.from === 'json' && x.path === path)) {
+			toast.info(`An extract rule for ${path} exists already`);
+			return;
+		}
+		while (tab.draft.extract.some((x) => x.var === name)) name += '_2';
+		tab.draft.extract.push({ var: name, from: 'json', path });
+		tab.preview = false;
+		toast.success(`Extracts {{${name}}} from ${path}`, { description: 'Saved with the request; runs on every send. See the Tests tab.' });
+	}
+
+	/** Adds an assertion that the value stays what it is now. */
+	function assertValue(path: string, n: JNode) {
+		if (!tab.draft) return;
+		tab.draft.assert ??= [];
+		const scalar = n.kind !== 'object' && n.kind !== 'array';
+		const v = toValue(n) as Json;
+		tab.draft.assert.push(scalar ? { on: 'json', path, equals: v } : { on: 'json', path, exists: true });
+		tab.preview = false;
+		toast.success(scalar ? `Asserts ${path} equals ${JSON.stringify(v).slice(0, 40)}` : `Asserts ${path} exists`, { description: 'Change it in the Tests tab.' });
+	}
+
 	function useAsBody(n: JNode) {
 		if (!tab.draft) return;
 		tab.draft.body = { ...(tab.draft.body ?? { type: 'json' }), type: 'json', content: serialize(n, '  ') };
@@ -169,7 +201,7 @@
 					<JsonViewer root={filtered.node} onuse={useAsBody} />
 				{/if}
 			{:else}
-				<JsonViewer bind:this={viewer} root={tree} search={query} onuse={useAsBody} />
+				<JsonViewer bind:this={viewer} root={tree} search={query} onuse={useAsBody} onextract={extract} onassert={assertValue} ondecode={(t) => (jwt = t)} />
 			{/if}
 		{:else if kind === 'binary' && mode !== 'raw'}
 			<div class="p-4 text-fg-muted">
@@ -183,3 +215,7 @@
 		{/if}
 	</div>
 </div>
+
+<Modal open={!!jwt} title="Token from the response" size="lg" onclose={() => (jwt = null)}>
+	{#if jwt}<TokenInspector name="token" token={jwt} />{/if}
+</Modal>

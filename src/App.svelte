@@ -100,6 +100,9 @@
 		} else if (k === 'p' || (k === 'f' && e.shiftKey)) {
 			e.preventDefault();
 			ui.sidebarFilterRequest += 1;
+		} else if (k === 'd' && !e.shiftKey) {
+			e.preventDefault();
+			if (ws.activeKey) ws.duplicateTab(ws.activeKey);
 		} else if (k === 'c' && e.shiftKey) {
 			e.preventDefault();
 			copyAsCurl();

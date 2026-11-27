@@ -7,6 +7,7 @@
 	import { ws, type Tab } from '$lib/state/workspace.svelte';
 	import { formatBytes, formatMs, statusColor } from '$lib/request';
 	import { loadBody } from '$lib/response';
+	import { statusHint } from '$lib/status';
 	import BodyView from './BodyView.svelte';
 	import HeadersView from './HeadersView.svelte';
 	import TimelineView from './TimelineView.svelte';
@@ -76,8 +77,10 @@
 	{:else}
 		<div class="flex h-11 shrink-0 items-center gap-4 border-b border-line px-3">
 			{#if resp}
-				<span class="mono text-[15px] font-bold {statusColor(resp.status)}">{resp.status}</span>
-				<span class="-ml-2 text-fg-muted">{resp.status_text}</span>
+				<span class="flex cursor-help items-baseline gap-2" title={statusHint(resp.status)}>
+					<span class="mono text-[15px] font-bold {statusColor(resp.status)}">{resp.status}</span>
+					<span class="text-fg-muted">{resp.status_text}</span>
+				</span>
 				<span class="mono text-[12px] text-fg-muted" title="Total time">{formatMs(resp.timings.total_ms)}</span>
 				<span class="mono text-[12px] text-fg-muted" title="Body size">{formatBytes(resp.size)}</span>
 				<span class="mono text-[12px] text-fg-subtle">HTTP/{resp.http_version}</span>

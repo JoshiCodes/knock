@@ -18,6 +18,7 @@
 	type Section = 'params' | 'body' | 'query' | 'headers' | 'auth' | 'vars' | 'rules' | 'settings' | 'docs';
 	let section = $state<Section>((localStorage.getItem('knock.reqSection') as Section) ?? 'params');
 	let headersBulk = $state(false);
+	let paramsBulk = $state(false);
 
 	$effect(() => {
 		localStorage.setItem('knock.reqSection', section);
@@ -71,8 +72,11 @@
 	<div class="k-scroll min-h-0 flex-1">
 		{#if section === 'params'}
 			<div class="p-3">
-				<div class="k-label mb-1.5">Query parameters</div>
-				<KeyValueTable bind:rows={req.params!.query} onchange={() => (req.url = withQuery(req.url, req.params!.query))} />
+				<div class="mb-1.5 flex items-center">
+					<span class="k-label flex-1">Query parameters</span>
+					<button class="text-[12px] text-fg-muted hover:text-fg" onclick={() => (paramsBulk = !paramsBulk)}>{paramsBulk ? 'Table' : 'Bulk edit'}</button>
+				</div>
+				<KeyValueTable bind:rows={req.params!.query} bind:bulk={paramsBulk} separator={'='} onchange={() => (req.url = withQuery(req.url, req.params!.query))} />
 				{#if pathRows.length}
 					<div class="k-label mb-1.5 mt-5">Path parameters</div>
 					<KeyValueTable
