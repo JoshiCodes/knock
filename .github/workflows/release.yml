@@ -193,8 +193,14 @@ jobs:
     steps:
       - uses: actions/download-artifact@v5
         with:
-          path: artifacts
+          path: downloaded
           merge-multiple: true
+      - name: Collect files
+        run: |
+          # Artifacts keep their folders (deb/, rpm/, dmg/, …); the release wants one flat list.
+          mkdir -p artifacts
+          find downloaded -type f -exec cp -t artifacts {} +
+          ls -la artifacts
       - name: Update manifest for macOS and Windows
         env:
           TAG: ${{ github.ref_name }}
