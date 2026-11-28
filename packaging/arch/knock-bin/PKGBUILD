@@ -1,6 +1,6 @@
 # Maintainer: Joshua <joshua at joshicodes dot de>
 pkgname=knock-bin
-pkgver=0.2.1
+pkgver=0.3.0
 pkgrel=1
 pkgdesc="Offline desktop API client for REST, GraphQL and WebSocket with plain-file collections (binary release)"
 arch=('x86_64')
