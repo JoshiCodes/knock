@@ -148,3 +148,14 @@ Both fonts are under the SIL Open Font License and can be bundled with the app.
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 ```
+
+## Phosphor theme
+
+An optional style (Settings → Appearance → Style) that turns the dark UI into a monochrome tube. It reuses two brand colors as phosphors: green is `status-ok` (`#7CF29A`), amber is `method-post` (`#F5B85C`).
+
+- One color in brightness steps instead of hues: full for values and active items, 86 / 76 / 62 / 50 % mixed into the tube black for text, soft text, meta and labels, 20 % for lines.
+- Methods and statuses stay readable because they are always written out. Error statuses (4xx, 5xx) are shown in inverse video, since there is no red.
+- The interface keeps Space Grotesk; code, URLs and numbers use VT323, scaled to the x-height of JetBrains Mono.
+- Tube effect: off, soft (faint scanlines) or full (glow, darker edges, a slow rolling band). Motion stops with reduced motion.
+- While a request is in flight, the mark is drawn as a vector trace and sends out two waves: the knock.
+- Phosphor is always dark; the light/dark toggle is hidden while it is on.

@@ -6,6 +6,7 @@
 	import type { KeyValue } from '$lib/types';
 	import Mark from '$lib/ui/Mark.svelte';
 	import { updates } from '$lib/state/updates.svelte';
+	import { look, type Style, type Tube } from '$lib/state/look.svelte';
 
 	let checkResult = $state('');
 	async function checkNow() {
@@ -48,9 +49,34 @@
 		<section class="flex flex-col gap-4">
 			<h2 class="k-label">Appearance</h2>
 			<div class="flex items-center gap-4">
-				<span class="flex-1">Theme</span>
-				<ThemeToggle variant="segmented" />
+				<div class="flex-1">
+					<div>Style</div>
+					<div class="text-[12px] text-fg-subtle">Phosphor turns knock into a monochrome terminal screen, in green or amber.</div>
+				</div>
+				<select class="k-field !w-40 !border-line !bg-input !font-sans" value={look.style} onchange={(e) => look.setStyle((e.currentTarget as HTMLSelectElement).value as Style)}>
+					<option value="standard">Standard</option>
+					<option value="green">Phosphor green</option>
+					<option value="amber">Phosphor amber</option>
+				</select>
 			</div>
+			{#if look.phosphor}
+				<div class="flex items-center gap-4">
+					<div class="flex-1">
+						<div>Tube effect</div>
+						<div class="text-[12px] text-fg-subtle">Soft adds faint scanlines. Full adds glow, a darker edge and a slow rolling band.</div>
+					</div>
+					<select class="k-field !w-40 !border-line !bg-input !font-sans" value={look.tube} onchange={(e) => look.setTube((e.currentTarget as HTMLSelectElement).value as Tube)}>
+						<option value="off">Off</option>
+						<option value="soft">Soft</option>
+						<option value="full">Full</option>
+					</select>
+				</div>
+			{:else}
+				<div class="flex items-center gap-4">
+					<span class="flex-1">Theme</span>
+					<ThemeToggle variant="segmented" />
+				</div>
+			{/if}
 			<div class="flex items-center gap-4">
 				<span class="flex-1">Response position</span>
 				<select class="k-field !w-40 !border-line !bg-input !font-sans" value={ws.layout} onchange={(e) => ws.setLayout((e.currentTarget as HTMLSelectElement).value as 'columns' | 'rows')}>

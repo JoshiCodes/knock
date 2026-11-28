@@ -23,6 +23,7 @@
 	import UpdateNotice from '$lib/views/UpdateNotice.svelte';
 	import { updates } from '$lib/state/updates.svelte';
 	import { copyAsCurl } from '$lib/copycurl';
+	import { look } from '$lib/state/look.svelte';
 
 	let ready = $state(false);
 
@@ -151,6 +152,9 @@
 			{ id: 'a:create', label: 'New collection…', group: 'Actions', onselect: () => dialogs.newCollection() },
 			{ id: 'a:import', label: 'Import from Postman, Bruno, Insomnia, OpenAPI or cURL…', group: 'Actions', onselect: () => dialogs.importer() },
 			{ id: 'a:layout', label: 'Toggle response below / beside', group: 'Actions', onselect: () => ws.setLayout(ws.layout === 'columns' ? 'rows' : 'columns') },
+			{ id: 'a:style-std', label: 'Style: standard', group: 'Actions', keywords: ['theme'], onselect: () => look.setStyle('standard') },
+			{ id: 'a:style-green', label: 'Style: phosphor green', group: 'Actions', keywords: ['theme', 'crt', 'retro'], onselect: () => look.setStyle('green') },
+			{ id: 'a:style-amber', label: 'Style: phosphor amber', group: 'Actions', keywords: ['theme', 'crt', 'retro'], onselect: () => look.setStyle('amber') },
 			{ id: 'a:mask', label: ws.maskSecrets ? 'Show secrets' : 'Mask secrets', group: 'Actions', onselect: () => ws.setMask(!ws.maskSecrets) },
 			{ id: 'a:settings', label: 'Settings', group: 'Actions', onselect: () => ws.openSpecial('settings', null, null, 'Settings') },
 			{ id: 'a:docs', label: 'Documentation', group: 'Help', hint: 'F1', keywords: ['help', 'docs', 'manual'], onselect: () => openDocs() },

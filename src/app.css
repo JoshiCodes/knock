@@ -3,6 +3,7 @@
 @import '@fontsource/space-grotesk/500.css';
 @import '@fontsource/space-grotesk/700.css';
 @import '@fontsource/jetbrains-mono/500.css';
+@import '@fontsource/vt323/400.css';
 
 @source './';
 
@@ -294,4 +295,201 @@
 .k-var-tip-meta {
 	color: var(--k-text-muted);
 	font-size: 11px;
+}
+
+/* ---------------------------------------------------------------------------
+   Phosphor: a monochrome tube theme on top of dark. One color in a few
+   brightness steps; methods and statuses stay readable because they are
+   always written out. Green is status-ok, amber is method-post.
+   --------------------------------------------------------------------------- */
+html[data-phosphor] {
+	--ph: #7cf29a;
+	--ph-bg: #040a06;
+	--ph-text: color-mix(in oklab, var(--ph) 86%, var(--ph-bg));
+	--ph-soft: color-mix(in oklab, var(--ph) 76%, var(--ph-bg));
+	--ph-muted: color-mix(in oklab, var(--ph) 62%, var(--ph-bg));
+	--ph-subtle: color-mix(in oklab, var(--ph) 50%, var(--ph-bg));
+	--ph-glow: 0 0 0.3em color-mix(in srgb, var(--ph) 40%, transparent);
+
+	color-scheme: dark;
+
+	--knock-cyan: var(--ph);
+	--knock-cyan-deep: var(--ph);
+	--on-accent: var(--ph-bg);
+
+	--k-titlebar: color-mix(in oklab, var(--ph-bg) 70%, black);
+	--k-sidebar: color-mix(in oklab, var(--ph-bg) 85%, black);
+	--k-panel: color-mix(in oklab, var(--ph) 3.5%, var(--ph-bg));
+	--k-input: color-mix(in oklab, var(--ph) 7%, var(--ph-bg));
+	--k-hover: color-mix(in oklab, var(--ph) 11%, var(--ph-bg));
+	--k-line: color-mix(in oklab, var(--ph) 20%, var(--ph-bg));
+
+	--k-text-strong: var(--ph);
+	--k-text: var(--ph-text);
+	--k-text-soft: var(--ph-soft);
+	--k-text-muted: var(--ph-muted);
+	--k-text-subtle: var(--ph-subtle);
+
+	--method-get: var(--ph-soft);
+	--method-post: var(--ph);
+	--method-put: var(--ph);
+	--method-patch: var(--ph-text);
+	--method-delete: var(--ph);
+	--status-ok: var(--ph);
+
+	--ck-bg: var(--k-panel);
+	--ck-fg: var(--ph-text);
+	--ck-accent: var(--ph);
+	--ck-accent-hover: color-mix(in oklab, var(--ph) 85%, white);
+	--ck-accent-fg: var(--ph-bg);
+	--ck-danger: var(--ph);
+	--ck-success: var(--ph);
+	--ck-warning: var(--ph);
+	--ck-info: var(--ph);
+	--ck-border-strong: color-mix(in oklab, var(--ph) 45%, var(--ph-bg));
+	--ck-accent-soft: color-mix(in oklab, var(--ph) 16%, var(--ph-bg));
+	--ck-shadow: 0 0 0 1px var(--k-line), 0 10px 30px -10px black;
+	--ck-shadow-lg: 0 0 0 1px var(--k-line), 0 16px 40px -12px black;
+
+	--ck-code-bg: var(--k-input);
+	--ck-code-line: var(--k-line);
+	--ck-code-fg: var(--ph-text);
+	--ck-code-tag: var(--ph);
+	--ck-code-attr: var(--ph-soft);
+	--ck-code-string: var(--ph);
+	--ck-code-keyword: var(--ph);
+	--ck-code-comment: var(--ph-subtle);
+	--ck-code-punct: var(--ph-muted);
+
+	--ck-font-mono: 'VT323', 'JetBrains Mono', ui-monospace, monospace;
+}
+html[data-phosphor='amber'] {
+	--ph: #f5b85c;
+	--ph-bg: #0c0702;
+}
+html[data-phosphor][data-tube='off'] {
+	--ph-glow: none;
+}
+html[data-phosphor][data-tube='full'] {
+	--ph-glow:
+		0 0 1px color-mix(in srgb, var(--ph) 70%, transparent),
+		0 0 0.55em color-mix(in srgb, var(--ph) 38%, transparent);
+}
+
+html[data-phosphor] body {
+	text-shadow: var(--ph-glow);
+	background: var(--k-panel);
+}
+/* VT323 is drawn small for its size; match JetBrains Mono's x-height. */
+html[data-phosphor] :is(code, pre, .mono, .k-field, .cm-editor .cm-scroller) {
+	font-weight: 400;
+	font-size-adjust: 0.6;
+}
+html[data-phosphor] :is(.bg-accent, .bg-cyan) {
+	text-shadow: none;
+	box-shadow: var(--ph-glow);
+}
+html[data-phosphor] ::selection {
+	background: var(--ph);
+	color: var(--ph-bg);
+	text-shadow: none;
+}
+/* Errors have no red here, so they invert. */
+html[data-phosphor] .k-status-err {
+	background: var(--ph);
+	color: var(--ph-bg);
+	text-shadow: none;
+	padding: 0 5px;
+	border-radius: 2px;
+}
+
+/* The tube: scanlines always, vignette and a slow rolling band when full. */
+html[data-phosphor] body::before,
+html[data-phosphor] body::after {
+	content: '';
+	position: fixed;
+	inset: 0;
+	pointer-events: none;
+	z-index: 2147483000;
+}
+html[data-phosphor] body::before {
+	background: repeating-linear-gradient(to bottom, rgb(0 0 0 / 0.5) 0 1px, transparent 1px 3px);
+	opacity: 0.18;
+}
+html[data-phosphor][data-tube='off'] body::before {
+	display: none;
+}
+html[data-phosphor][data-tube='full'] body::before {
+	opacity: 0.42;
+}
+html[data-phosphor][data-tube='full'] body::after {
+	background:
+		linear-gradient(to bottom, transparent, rgb(255 255 255 / 0.025) 50%, transparent) 0 -30vh / 100% 22vh no-repeat,
+		radial-gradient(ellipse 85% 80% at 50% 50%, transparent 62%, rgb(0 0 0 / 0.45) 100%);
+	animation: k-roll 9s linear infinite;
+}
+@keyframes k-roll {
+	to {
+		background-position:
+			0 130vh,
+			0 0;
+	}
+}
+
+/* Knocking: the ring is drawn with the beam, then two waves go out. */
+.k-knock {
+	overflow: visible;
+}
+.k-knock .draw {
+	stroke-dasharray: var(--len);
+	stroke-dashoffset: var(--len);
+	animation: k-draw 0.55s ease-out forwards;
+}
+.k-knock .draw.chevron {
+	animation-delay: 0.4s;
+	animation-duration: 0.25s;
+}
+.k-knock .wave {
+	transform-box: fill-box;
+	transform-origin: center;
+	opacity: 0;
+	animation: k-wave 1.6s ease-out 0.7s infinite;
+}
+.k-knock .wave + .wave {
+	animation-delay: 0.9s;
+}
+html[data-phosphor] .k-knock {
+	filter: drop-shadow(0 0 3px color-mix(in srgb, var(--ph) 55%, transparent));
+}
+html[data-phosphor][data-tube='off'] .k-knock {
+	filter: none;
+}
+@keyframes k-draw {
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+@keyframes k-wave {
+	0% {
+		transform: scale(1);
+		opacity: 0.9;
+	}
+	45%,
+	100% {
+		transform: scale(2.1);
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html[data-phosphor][data-tube='full'] body::after {
+		animation: none;
+	}
+	.k-knock .draw {
+		animation: none;
+		stroke-dashoffset: 0;
+	}
+	.k-knock .wave {
+		animation: none;
+	}
 }

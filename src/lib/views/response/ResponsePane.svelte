@@ -3,6 +3,8 @@
 	import { toast } from '@joshicodes/cock';
 	import Icon from '$lib/ui/Icon.svelte';
 	import Mark from '$lib/ui/Mark.svelte';
+	import Knocking from '$lib/ui/Knocking.svelte';
+	import { look } from '$lib/state/look.svelte';
 	import { api, errorText } from '$lib/api';
 	import { ws, type Tab } from '$lib/state/workspace.svelte';
 	import { formatBytes, formatMs, statusColor } from '$lib/request';
@@ -61,8 +63,13 @@
 <div class="flex h-full min-h-0 flex-col bg-panel">
 	{#if tab.sending}
 		<div class="flex h-full flex-col items-center justify-center gap-3 text-fg-muted">
-			<Mark size={40} class="animate-[spin_2.4s_linear_infinite] text-cyan [:root:not(.dark)_&]:text-cyan-deep" />
-			<span>Knocking…</span>
+			{#if look.phosphor}
+				<Knocking size={96} class="text-strong" />
+				<span class="mono text-[13px] tracking-[0.12em] text-strong">KNOCKING…</span>
+			{:else}
+				<Mark size={40} class="animate-[spin_2.4s_linear_infinite] text-cyan [:root:not(.dark)_&]:text-cyan-deep" />
+				<span>Knocking…</span>
+			{/if}
 		</div>
 	{:else if tab.error}
 		<div class="flex flex-col gap-2 p-5">
@@ -78,7 +85,7 @@
 		<div class="flex h-11 shrink-0 items-center gap-4 border-b border-line px-3">
 			{#if resp}
 				<span class="flex cursor-help items-baseline gap-2" title={statusHint(resp.status)}>
-					<span class="mono text-[15px] font-bold {statusColor(resp.status)}">{resp.status}</span>
+					<span class="mono text-[15px] font-bold {statusColor(resp.status)}" class:k-status-err={resp.status >= 400}>{resp.status}</span>
 					<span class="text-fg-muted">{resp.status_text}</span>
 				</span>
 				<span class="mono text-[12px] text-fg-muted" title="Total time">{formatMs(resp.timings.total_ms)}</span>
