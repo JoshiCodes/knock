@@ -82,6 +82,7 @@ pub fn run() {
             commands::import_text,
             commands::import_environment,
             commands::export_postman,
+            commands::export_openapi,
             commands::code_snippet,
             oauth::oauth_status,
             oauth::oauth_run,

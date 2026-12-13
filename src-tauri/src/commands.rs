@@ -750,6 +750,18 @@ pub fn export_postman(state: State<'_, AppState>, col: String, path: String) -> 
     std::fs::write(&path, json).map_err(err)
 }
 
+/// OpenAPI for a folder, or the whole collection without one. JSON when the
+/// path ends in `.json`, YAML otherwise. Returns the warnings.
+#[tauri::command]
+pub fn export_openapi(state: State<'_, AppState>, col: String, folder: Option<String>, path: String) -> Res<Vec<String>> {
+    let out = state
+        .with_collection(&col, |c| knock_core::export::export_openapi(c, folder.as_deref().unwrap_or("")))
+        .map_err(errx)?;
+    let text = if path.to_ascii_lowercase().ends_with(".json") { out.to_json() } else { out.to_yaml() };
+    std::fs::write(&path, text.map_err(errx)?).map_err(err)?;
+    Ok(out.warnings)
+}
+
 /// Code for the request. `resolve` fills in variables (secrets stay masked);
 /// otherwise `{{placeholders}}` are kept as written.
 #[tauri::command]

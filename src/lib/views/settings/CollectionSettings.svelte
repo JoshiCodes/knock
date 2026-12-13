@@ -7,6 +7,7 @@
 	import AuthPanel from '$lib/views/auth/AuthPanel.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { api, errorText } from '$lib/api';
+	import { exportOpenapi } from '$lib/export';
 	import { ws } from '$lib/state/workspace.svelte';
 	import { HEADER_NAMES, headerValues } from '$lib/headers';
 	import type { KeyValue, Manifest } from '$lib/types';
@@ -88,6 +89,7 @@
 					<div class="mono text-[12px] text-fg-subtle">{root}/knock.yaml</div>
 				</div>
 				<button class="rounded px-3 py-1.5 text-fg-muted hover:text-fg" onclick={exportPostman}>Export as Postman</button>
+				<button class="rounded px-3 py-1.5 text-fg-muted hover:text-fg" onclick={() => exportOpenapi(col, null, m?.name ?? 'collection')}>Export as OpenAPI</button>
 				{#if dirty}<button class="rounded bg-accent px-4 py-1.5 font-bold text-accent-fg hover:bg-accent-hover" onclick={save} title="Save (Ctrl+S)">Save</button>{:else}<span class="px-4 py-1.5 text-fg-subtle">Saved</span>{/if}
 			</div>
 

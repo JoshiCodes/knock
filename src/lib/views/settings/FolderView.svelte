@@ -4,6 +4,7 @@
 	import KeyValueTable from '$lib/ui/KeyValueTable.svelte';
 	import AuthPanel from '$lib/views/auth/AuthPanel.svelte';
 	import { api, errorText } from '$lib/api';
+	import { exportOpenapi } from '$lib/export';
 	import { ws } from '$lib/state/workspace.svelte';
 	import { HEADER_NAMES, headerValues } from '$lib/headers';
 	import type { FolderMeta, KeyValue } from '$lib/types';
@@ -62,6 +63,7 @@
 					<div class="mono text-[12px] text-fg-subtle">{id}/folder.yaml</div>
 				</div>
 				<button class="rounded px-3 py-1.5 text-fg-muted hover:text-fg" onclick={() => dialogs.runner(col, id)}>Run folder</button>
+				<button class="rounded px-3 py-1.5 text-fg-muted hover:text-fg" onclick={() => exportOpenapi(col, id, meta?.name ?? id)}>Export as OpenAPI</button>
 				{#if dirty}<button class="rounded bg-accent px-4 py-1.5 font-bold text-accent-fg hover:bg-accent-hover" onclick={save} title="Save (Ctrl+S)">Save</button>{:else}<span class="px-4 py-1.5 text-fg-subtle">Saved</span>{/if}
 			</div>
 			<section>

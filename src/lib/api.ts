@@ -52,6 +52,8 @@ export const api = {
 	manifestGet: (col: string) => invoke<Manifest>('manifest_get', { col }),
 	manifestSave: (col: string, manifest: Manifest) =>
 		invoke<CollectionView>('manifest_save', { col, manifest }),
+	exportOpenapi: (col: string, folder: string | null, path: string) =>
+		invoke<string[]>('export_openapi', { col, folder, path }),
 
 	envGet: (col: string, id: string) => invoke<Environment>('env_get', { col, id }),
 	envSave: (col: string, id: string, env: Environment) =>
