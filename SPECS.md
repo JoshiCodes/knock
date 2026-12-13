@@ -234,7 +234,7 @@ Das Kernversprechen: einmal einloggen, danach holt Knock Tokens selbst, erneuert
 - P0: **Issuer-URL eingeben, Discovery läuft** (`/.well-known/openid-configuration`, Fallback `oauth-authorization-server`): Authorize-, Token-, UserInfo-, JWKS-, Revocation- und End-Session-Endpoint, unterstützte Scopes, Grants und PKCE-Methoden werden automatisch gefüllt. Manuelle Eingabe bleibt möglich.
 - P0: **Redirect URI steht ganz oben im Config-Panel**, mit Copy-Button und Hinweis: "Genau diese URL beim Provider als erlaubte Redirect URI eintragen." Standard ist `http://127.0.0.1:<port>/callback` mit konfigurierbarem festem Port (Default z. B. 53127). Warnung bei `localhost` vs. `127.0.0.1`, denn viele Provider matchen exakt.
 - P0: Client ID, Client Secret (aus Secrets), Scopes (Chips mit Vorschlägen aus Discovery), Audience/Resource und beliebige Zusatzparameter für Authorize- und Token-Request (`prompt`, `login_hint`, `acr_values`, ...).
-- P0: Client-Authentifizierung: `client_secret_basic`, `client_secret_post`, none (Public Client). P1: `private_key_jwt`. P2: mTLS-Client-Auth.
+- P0: Client-Authentifizierung: `client_secret_basic`, `client_secret_post`, none (Public Client). P1: `private_key_jwt` (umgesetzt). P2: mTLS-Client-Auth.
 
 **Grant Types**
 
@@ -432,7 +432,7 @@ Erst deklarativ, Scripts nur als Power-Option. So bleibt der Alltag klickbar und
 
 - `.desktop`-Datei mit Icon und MIME-Handler, taucht im KDE-Startmenü auf.
 - Native Datei-Dialoge über XDG-Portal, Wayland und X11 getestet, HiDPI.
-- Pakete: `PKGBUILD` (AUR `knock-bin`), AppImage, deb, rpm. P1: Flatpak. Windows (MSI/NSIS) und macOS (DMG) als Best Effort.
+- Pakete: `PKGBUILD` (`knock-bin` im eigenen Pacman-Repository), AppImage, deb, rpm. P1: Flatpak. Windows (MSI/NSIS) und macOS (DMG) als Best Effort.
 
 **Linux-Zielplattformen**
 
@@ -486,12 +486,18 @@ v1 ist fertig, wenn alle P0-Punkte stehen und du Knock eine Woche lang statt Bru
 - OAuth-Provider verhalten sich uneinheitlich (Redirect-Matching, PKCE-Pflicht, Scope-Namen). Deshalb das Flow-Log und die Abnahme gegen mehrere Provider.
 - Scope: das hier ist ein großer v1-Umfang. Die P1-Markierungen sind das Sicherheitsventil.
 
-**Offene Fragen**
+**Entscheidungen** (früher offene Fragen)
 
-- [ ] Windows und macOS: "auch Desktop-App" so gemeint, dass beide Plattformen Best Effort mitlaufen sollen? (Annahme in diesem Dokument: ja, nicht blockierend)
-- [ ] Tauri (Standard) oder Electron, falls WebKitGTK in M0 Probleme macht?
-- [ ] Scripting schon in v1 (aktuell P1) oder erst v1.1?
-- [ ] JSON-Schema/OpenAPI-gestützte Formulare in v1 (aktuell P1)?
-- [ ] SSE als Request-Typ schon in v1 (aktuell P2)?
-- [ ] Lizenz: MIT passt, oder lieber AGPL, damit niemand einen bezahlten Fork daraus macht?
-- [ ] Format: YAML wie hier, oder lieber ein eigenes Dateiformat wie `.bru`?
+- [x] Windows und macOS laufen als Best Effort mit, nicht blockierend. macOS-Builds sind universal.
+- [x] Tauri. WebKitGTK unter Wayland läuft; falls das Fenster leer bleibt, hilft `WEBKIT_DISABLE_DMABUF_RENDERER=1` (die Pakete setzen es).
+- [x] Scripting kommt in v1, aber schlank: Pre-Request- und Post-Response-Script pro Request, ohne `knock.send()`. Mehr erst in v1.x.
+- [x] JSON-Schema/OpenAPI-gestützte Formulare sind in v1.
+- [x] SSE nicht in v1.
+- [x] Lizenz MIT.
+- [x] Format YAML, eine Datei pro Request.
+
+**Abweichungen von diesem Spec, bewusst**
+
+- Arch-Pakete kommen aus einem eigenen, signierten Pacman-Repository (`knock-bin`) statt aus dem AUR. Die PKGBUILDs liegen in `packaging/arch/`.
+- Updates: Linux nur über Paketmanager. Für macOS und Windows gibt es signierte Updates, die erst nach Opt-in in den Einstellungen geprüft werden.
+- Stabilität des Formats: `version: 1` bleibt ab v1.0 kompatibel. Neue Felder sind optional, unbekannte Felder bleiben beim Speichern erhalten; eine inkompatible Änderung bekäme `version: 2` und eine Migration.
