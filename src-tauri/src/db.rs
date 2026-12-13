@@ -50,6 +50,8 @@ pub fn open(path: &Path) -> Result<Connection> {
         );
         "#,
     )?;
+    // Added after the first release; fails harmlessly once the column exists.
+    let _ = conn.execute("ALTER TABLE history ADD COLUMN url_template TEXT", []);
     Ok(conn)
 }
 
@@ -75,6 +77,8 @@ pub struct NewHistory<'a> {
     pub name: &'a str,
     pub method: &'a str,
     pub url: &'a str,
+    /// The URL as written, with variables.
+    pub url_template: &'a str,
     pub status: Option<u16>,
     pub duration_ms: Option<f64>,
     pub size: Option<u64>,
@@ -86,8 +90,8 @@ pub struct NewHistory<'a> {
 
 pub fn history_add(c: &Connection, h: NewHistory<'_>, total_limit: u64) -> Result<i64> {
     c.execute(
-        "INSERT INTO history (at, collection, request_id, name, method, url, status, duration_ms, size, error, request, response_meta, response_body)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+        "INSERT INTO history (at, collection, request_id, name, method, url, status, duration_ms, size, error, request, response_meta, response_body, url_template)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
         params![
             chrono::Utc::now().to_rfc3339(),
             h.collection,
@@ -102,6 +106,7 @@ pub fn history_add(c: &Connection, h: NewHistory<'_>, total_limit: u64) -> Resul
             h.request_json,
             h.response_meta,
             h.response_body,
+            h.url_template,
         ],
     )?;
     let id = c.last_insert_rowid();
@@ -154,6 +159,7 @@ pub fn history_list(c: &Connection, query: &str, limit: u32) -> Result<Vec<Histo
 
 pub struct HistoryDetail {
     pub request_json: String,
+    pub url_template: Option<String>,
     pub response_meta: Option<String>,
     pub response_body: Option<Vec<u8>>,
 }
@@ -161,13 +167,14 @@ pub struct HistoryDetail {
 pub fn history_get(c: &Connection, id: i64) -> Result<Option<HistoryDetail>> {
     Ok(c
         .query_row(
-            "SELECT request, response_meta, response_body FROM history WHERE id = ?1",
+            "SELECT request, response_meta, response_body, url_template FROM history WHERE id = ?1",
             [id],
             |r| {
                 Ok(HistoryDetail {
                     request_json: r.get(0)?,
                     response_meta: r.get(1)?,
                     response_body: r.get(2)?,
+                    url_template: r.get(3)?,
                 })
             },
         )
@@ -245,4 +252,36 @@ pub fn kv_set(c: &Connection, key: &str, value: &str) -> Result<()> {
         params![key, value],
     )?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn history_keeps_url_template() {
+        let path = std::env::temp_dir().join(format!("knock-db-{}.sqlite", uuid::Uuid::new_v4()));
+        let c = open(&path).unwrap();
+        let h = NewHistory {
+            collection: "c",
+            request_id: None,
+            name: "Me",
+            method: "POST",
+            url: "https://api.example.com/graphql",
+            url_template: "{{BASE}}/graphql",
+            status: Some(200),
+            duration_ms: None,
+            size: None,
+            error: None,
+            request_json: r#"{"name":"Me","type":"graphql","url":"x"}"#,
+            response_meta: None,
+            response_body: None,
+        };
+        let id = history_add(&c, h, u64::MAX).unwrap();
+        assert_eq!(history_get(&c, id).unwrap().unwrap().url_template.as_deref(), Some("{{BASE}}/graphql"));
+        // Opening again keeps working once the column exists.
+        drop(c);
+        open(&path).unwrap();
+        let _ = std::fs::remove_file(path);
+    }
 }

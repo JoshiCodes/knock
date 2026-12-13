@@ -2,6 +2,7 @@ pub mod auth;
 pub mod checks;
 pub mod collection;
 pub mod export;
+pub mod history;
 pub mod http;
 pub mod import;
 pub mod model;

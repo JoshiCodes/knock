@@ -67,6 +67,7 @@ pub fn run() {
             commands::cookie_delete,
             commands::history_list,
             commands::history_get,
+            commands::history_save,
             commands::history_delete,
             commands::setting_get,
             commands::setting_set,

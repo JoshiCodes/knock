@@ -457,6 +457,7 @@ pub async fn request_send(app: AppHandle, args: SendArgs) -> Res<SendResult> {
         hist_req.url = mask(&sent.url);
     }
     let req_json = mask(&serde_json::to_string(&hist_req).unwrap_or_default());
+    let url_template = mask(&args.scope.request.url);
     let meta = out.response.as_ref().map(|r| mask(&serde_json::to_string(r).unwrap_or_default()));
     let history_id = {
         let db = state.db.lock().unwrap();
@@ -468,6 +469,7 @@ pub async fn request_send(app: AppHandle, args: SendArgs) -> Res<SendResult> {
                 name: &args.scope.request.name,
                 method: out.request.as_ref().map(|r| r.method.as_str()).unwrap_or(args.scope.request.method()),
                 url: &out.request.as_ref().map(|r| mask(&r.url)).unwrap_or_else(|| args.scope.request.url.clone()),
+                url_template: &url_template,
                 status: out.response.as_ref().map(|r| r.status),
                 duration_ms: out.response.as_ref().map(|r| r.timings.total_ms),
                 size: out.response.as_ref().map(|r| r.size),
@@ -593,6 +595,18 @@ pub fn history_get(state: State<'_, AppState>, id: i64) -> Res<HistoryView> {
     let response = d.response_meta.and_then(|m| serde_json::from_str(&m).ok());
     let body_id = d.response_body.map(|b| state.store_body(b, None));
     Ok(HistoryView { request, response, body_id })
+}
+
+/// Writes a history entry as a new request file in `folder`.
+#[tauri::command]
+pub fn history_save(state: State<'_, AppState>, id: i64, col: String, folder: String, name: String) -> Res<EditResult> {
+    let d = db::history_get(&state.db.lock().unwrap(), id)
+        .map_err(errx)?
+        .ok_or("history entry not found")?;
+    let snap: Request = serde_json::from_str(&d.request_json).map_err(err)?;
+    let req = knock_core::history::request_from_snapshot(&snap, d.url_template.as_deref(), &name);
+    let id = state.with_collection(&col, |c| c.create_request(&folder, &req)).map_err(errx)?;
+    Ok(EditResult { id, collection: after_edit(&state, &col)? })
 }
 
 #[tauri::command]

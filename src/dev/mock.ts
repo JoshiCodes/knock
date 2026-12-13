@@ -144,6 +144,23 @@ const historyEntries = [
 	{ id: 1, at: new Date(Date.now() - 3_600_000).toISOString(), collection: 'demo', request_id: null, name: 'Delete user', method: 'DELETE', url: 'http://localhost:5173/api/users/7', status: 204, duration_ms: 18, size: 0, error: null, has_body: false }
 ];
 
+// What the snapshot would give back: the URL as written, secrets left out.
+function historySnapshot(h: (typeof historyEntries)[number]) {
+	const stored = h.request_id ? requests[h.request_id] : null;
+	if (stored) return json(stored);
+	return { name: h.name, type: 'http', method: h.method, url: h.url.replace('http://localhost:5173', '{{BASE}}'), auth: 'inherit' };
+}
+
+type MockNode = { node: string; id: string; name: string; children?: MockNode[]; type?: string; method?: string };
+function findFolder(nodes: MockNode[], id: string): MockNode | undefined {
+	for (const n of nodes) {
+		if (n.node !== 'folder') continue;
+		if (n.id === id) return n;
+		const f = findFolder(n.children ?? [], id);
+		if (f) return f;
+	}
+}
+
 function handle(cmd: string, args: Record<string, unknown>): unknown {
 	switch (cmd) {
 		case 'collection_open':
@@ -171,6 +188,24 @@ function handle(cmd: string, args: Record<string, unknown>): unknown {
 			return { request: response.output.request, auth: response.output.auth, missing: [], error: null };
 		case 'history_list':
 			return historyEntries;
+		case 'history_get': {
+			const h = historyEntries.find((x) => x.id === args.id)!;
+			return { request: historySnapshot(h), response: h.id === 3 ? response.output.response : null, body_id: h.has_body ? 'b1' : null };
+		}
+		case 'history_save': {
+			// Same shape as the backend: a new file in the folder, named after the request.
+			const h = historyEntries.find((x) => x.id === args.id)!;
+			const name = String(args.name);
+			const folder = String(args.folder);
+			const siblings = folder ? (findFolder(tree.children, folder)?.children ?? tree.children) : tree.children;
+			const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'untitled';
+			let file = `${base}.yaml`;
+			for (let n = 2; siblings.some((x) => x.id === (folder ? `${folder}/${file}` : file)); n++) file = `${base}-${n}.yaml`;
+			const id = folder ? `${folder}/${file}` : file;
+			requests[id] = { ...historySnapshot(h), name };
+			siblings.push({ node: 'request', id, name, type: 'http', method: h.method });
+			return { id, collection: json(collection) };
+		}
 		case 'env_get':
 			return { name: args.id === 'prod' ? 'Production' : 'local', vars: { BASE: 'http://localhost:5173', clientId: 'knock', clientSecret: { secret: true } } };
 		case 'env_secrets':

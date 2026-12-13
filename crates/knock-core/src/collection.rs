@@ -750,6 +750,19 @@ mod tests {
     }
 
     #[test]
+    fn created_requests_get_unique_files() {
+        let dir = tmp();
+        let c = Collection::create(&dir, "My API").unwrap();
+        let mut r = Request::default();
+        r.name = "GET /users/7".into();
+        assert_eq!(c.create_request("", &r).unwrap(), "get-users-7.yaml");
+        assert_eq!(c.create_request("", &r).unwrap(), "get-users-7-2.yaml");
+        r.kind = RequestKind::Graphql;
+        assert_eq!(c.create_request("", &r).unwrap(), "get-users-7.gql.yaml");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn rejects_escaping_paths() {
         let root = Path::new("/tmp/x");
         assert!(resolve_inside(root, "../etc/passwd").is_err());

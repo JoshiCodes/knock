@@ -98,6 +98,8 @@ export const api = {
 			'history_get',
 			{ id }
 		),
+	historySave: (id: number, col: string, folder: string, name: string) =>
+		invoke<EditResult>('history_save', { id, col, folder, name }),
 	historyDelete: (id: number | null) => invoke<void>('history_delete', { id }),
 
 	settingGet: (key: string) => invoke<string | null>('setting_get', { key }),

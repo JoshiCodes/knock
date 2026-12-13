@@ -1,12 +1,15 @@
 /** Promise-based modal dialogs, rendered once by DialogHost. */
 
+import type { HistoryEntry } from '$lib/types';
+
 export type DialogState =
 	| { kind: 'confirm'; title: string; body: string; action: string; resolve: (ok: boolean) => void }
 	| { kind: 'prompt'; title: string; label: string; value: string; action: string; resolve: (v: string | null) => void }
 	| { kind: 'new-collection' }
 	| { kind: 'import' }
 	| { kind: 'runner'; col: string; folder: string }
-	| { kind: 'code'; col: string | null; tabKey: string };
+	| { kind: 'code'; col: string | null; tabKey: string }
+	| { kind: 'save-history'; entry: HistoryEntry };
 
 class Dialogs {
 	current = $state<DialogState | null>(null);
@@ -37,6 +40,10 @@ class Dialogs {
 
 	code(col: string | null, tabKey: string) {
 		this.current = { kind: 'code', col, tabKey };
+	}
+
+	saveHistory(entry: HistoryEntry) {
+		this.current = { kind: 'save-history', entry };
 	}
 
 	close() {

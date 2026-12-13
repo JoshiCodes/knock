@@ -6,6 +6,7 @@
 	import ImportDialog from './ImportDialog.svelte';
 	import RunnerDialog from './RunnerDialog.svelte';
 	import CodeDialog from './CodeDialog.svelte';
+	import SaveHistoryDialog from './SaveHistoryDialog.svelte';
 
 	let d = $derived(dialogs.current);
 	let open = $derived(!!d);
@@ -117,4 +118,6 @@
 	<RunnerDialog col={d.col} folder={d.folder} />
 {:else if d?.kind === 'code'}
 	<CodeDialog tabKey={d.tabKey} />
+{:else if d?.kind === 'save-history'}
+	<SaveHistoryDialog entry={d.entry} />
 {/if}
