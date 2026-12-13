@@ -71,7 +71,8 @@ fn route(base: &str, target: &str, raw: &str, form: &HashMap<String, String>, st
         }
         "/token" => {
             let basic_ok = raw.contains("Authorization: Basic ") || raw.to_lowercase().contains("authorization: basic ");
-            if !basic_ok && form.get("client_secret").map(String::as_str) != Some("s3cret") {
+            let assertion_ok = form.get("client_assertion").is_some_and(|a| assertion_valid(a, &format!("{base}/token")));
+            if !basic_ok && !assertion_ok && form.get("client_secret").map(String::as_str) != Some("s3cret") {
                 return ("401 Unauthorized".into(), String::new(), r#"{"error":"invalid_client","error_description":"bad secret"}"#.into());
             }
             let ok = |extra: &str| {
@@ -147,6 +148,25 @@ impl FlowHooks for TestHooks {
     fn delete_token(&self, key: &str) {
         self.store.lock().unwrap().remove(key);
     }
+}
+
+const CLIENT_KEY: &str = "-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg6HqovKj2QBL1y3bM
+Ij6crQfoid6mS2bHqz7LBRl+jx+hRANCAAR/NSqNYcp8mhDHU1CkizmNHOBtpFf7
+pjt65tbuc6xVlCEMPZUIEJvowEyCrcAyqC0SuYT2fCP6hBNQn8HilxkP
+-----END PRIVATE KEY-----";
+
+const CLIENT_PUBLIC_KEY: &str = "-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEfzUqjWHKfJoQx1NQpIs5jRzgbaRX
++6Y7eubW7nOsVZQhDD2VCBCb6MBMgq3AMqgtErmE9nwj+oQTUJ/B4pcZDw==
+-----END PUBLIC KEY-----";
+
+fn assertion_valid(jwt: &str, token_url: &str) -> bool {
+    let key = jsonwebtoken::DecodingKey::from_ec_pem(CLIENT_PUBLIC_KEY.as_bytes()).unwrap();
+    let mut v = jsonwebtoken::Validation::new(jsonwebtoken::Algorithm::ES256);
+    v.set_audience(&[token_url]);
+    v.set_issuer(&["knock"]);
+    jsonwebtoken::decode::<serde_json::Value>(jwt, &key, &v).is_ok_and(|d| d.claims["sub"] == "knock" && d.claims["jti"].is_string())
 }
 
 fn cfg(json: serde_json::Value) -> OauthConfig {
@@ -233,4 +253,24 @@ async fn issuer_with_trailing_slash_discovers() {
     let hooks = TestHooks::default();
     let r = oauth::action(&c, &c.store_key("c2", None), &hooks, oauth::Action::Discovery).await;
     assert!(r.steps.iter().any(|s| s.id == "discovery" && s.status == StepStatus::Ok), "{:#?}", r.steps);
+}
+
+#[tokio::test]
+async fn client_credentials_with_private_key_jwt() {
+    let st = Arc::new(Mutex::new(Provider::default()));
+    let base = start_provider(st).await;
+    let c = cfg(serde_json::json!({ "type": "oauth2", "grant": "client_credentials", "issuer": base, "client_id": "knock",
+        "client_auth": "private_key_jwt", "private_key": CLIENT_KEY, "assertion_alg": "ES256" }));
+    let hooks = TestHooks::default();
+    let r = oauth::obtain(&c, &c.store_key("pkj", None), &hooks, false).await;
+    assert_eq!(r.token.as_deref(), Some("at-cc"), "{:#?}", r.steps);
+    let form = r.steps.iter().find(|s| s.id == "token").and_then(|s| s.exchange.as_ref()).map(|e| e.curl.clone()).unwrap_or_default();
+    assert!(form.contains("client_assertion_type"), "{form}");
+
+    // No key: stops before calling the provider and says why.
+    let c = cfg(serde_json::json!({ "type": "oauth2", "grant": "client_credentials", "issuer": base, "client_id": "knock", "client_auth": "private_key_jwt" }));
+    let r = oauth::obtain(&c, &c.store_key("pkj2", None), &hooks, false).await;
+    let failed = r.steps.iter().find(|s| s.status == StepStatus::Error).expect("error step");
+    assert_eq!(failed.id, "client-auth");
+    assert!(failed.hint.as_deref().unwrap_or("").contains("no private key"));
 }

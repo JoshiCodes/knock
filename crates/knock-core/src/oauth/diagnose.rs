@@ -30,13 +30,14 @@ pub fn token_error(error: &str, description: &str, cfg: &OauthConfig, meta: Opti
         }
         "invalid_client" | "unauthorized_client" => {
             let mut h = String::new();
-            if cfg.client_secret.is_empty() && cfg.client_auth != ClientAuth::None {
+            if cfg.client_secret.is_empty() && matches!(cfg.client_auth, ClientAuth::Basic | ClientAuth::Post) {
                 h.push_str("The client secret is empty. Store it with {{secret.clientSecret}} or switch to a public client (client authentication: none).\n");
             }
             let other = match cfg.client_auth {
                 ClientAuth::Basic => "client_secret_post (secret in the form body)",
                 ClientAuth::Post => "client_secret_basic (Authorization header)",
                 ClientAuth::None => "client_secret_basic or client_secret_post",
+                ClientAuth::PrivateKeyJwt => "checking that the public key registered for the client matches the private key, the key id (kid) and the algorithm, and that the provider's clock is close to yours. If none of that helps, try client_secret_basic",
             };
             h.push_str(&format!("The provider did not accept the client credentials. Try {other}"));
             if let Some(m) = meta {

@@ -1,6 +1,7 @@
 //! OAuth 2.0 and OpenID Connect. Every step of a flow is recorded so the
 //! auth debugger can show exactly where and why it failed.
 
+pub mod assertion;
 pub mod config;
 pub mod diagnose;
 pub mod http;
@@ -37,6 +38,7 @@ pub struct Metadata {
     pub grant_types_supported: Vec<String>,
     pub code_challenge_methods: Vec<String>,
     pub token_endpoint_auth_methods: Vec<String>,
+    pub prompt_values_supported: Vec<String>,
 }
 
 impl Metadata {
@@ -62,6 +64,7 @@ impl Metadata {
             grant_types_supported: l("grant_types_supported"),
             code_challenge_methods: l("code_challenge_methods_supported"),
             token_endpoint_auth_methods: l("token_endpoint_auth_methods_supported"),
+            prompt_values_supported: l("prompt_values_supported"),
         }
     }
 }
@@ -279,18 +282,39 @@ impl<'a> Flow<'a> {
         self.meta.as_ref().map(|m| from_meta(m).clone()).unwrap_or_default()
     }
 
-    fn client_params(&self, params: &mut Vec<(String, String)>) -> Option<(String, String)> {
+    /// Adds client authentication to a form. Returns Basic credentials when
+    /// they go in the header. With private_key_jwt the assertion's audience is
+    /// the token endpoint, as OpenID Connect asks, for every endpoint.
+    fn client_params(&mut self, params: &mut Vec<(String, String)>, title: &str) -> Result<Option<(String, String)>, ()> {
         let c = self.cfg;
         match c.client_auth {
-            ClientAuth::Basic if !c.client_secret.is_empty() => Some((c.client_id.clone(), c.client_secret.clone())),
+            ClientAuth::Basic if !c.client_secret.is_empty() => Ok(Some((c.client_id.clone(), c.client_secret.clone()))),
             ClientAuth::Post => {
                 params.push(("client_id".into(), c.client_id.clone()));
                 params.push(("client_secret".into(), c.client_secret.clone()));
-                None
+                Ok(None)
+            }
+            ClientAuth::PrivateKeyJwt => {
+                let aud = self.endpoint(&c.token_url, |m| &m.token_endpoint);
+                match assertion::build(c, &aud) {
+                    Ok(jwt) => {
+                        params.push(("client_id".into(), c.client_id.clone()));
+                        params.push(("client_assertion_type".into(), assertion::ASSERTION_TYPE.into()));
+                        params.push(("client_assertion".into(), jwt));
+                        Ok(None)
+                    }
+                    Err(e) => {
+                        self.push(
+                            Step::new("client-auth", title, StepStatus::Error, "cannot sign the client assertion")
+                                .hint(format!("{e}.\nprivate_key_jwt signs a short JWT with the client's private key; the provider checks it against the public key registered for the client.")),
+                        );
+                        Err(())
+                    }
+                }
             }
             _ => {
                 params.push(("client_id".into(), c.client_id.clone()));
-                None
+                Ok(None)
             }
         }
     }
@@ -313,7 +337,7 @@ impl<'a> Flow<'a> {
         for (k, v) in &c.token_params {
             params.push((k.clone(), v.clone()));
         }
-        let basic = self.client_params(&mut params);
+        let Ok(basic) = self.client_params(&mut params, title) else { return None };
         let t = Instant::now();
         let reply = self.http.post_form(&url, &params, basic.as_ref().map(|(a, b)| (a.as_str(), b.as_str()))).await;
         let reply = match reply {
@@ -632,7 +656,7 @@ impl<'a> Flow<'a> {
         if !c.scopes.is_empty() {
             params.push(("scope".to_string(), c.scope_string()));
         }
-        let basic = self.client_params(&mut params);
+        let Ok(basic) = self.client_params(&mut params, "Request device code") else { return None };
         let t = Instant::now();
         let r = match self.http.post_form(&url, &params, basic.as_ref().map(|(a, b)| (a.as_str(), b.as_str()))).await {
             Ok(r) => r,
@@ -677,7 +701,7 @@ impl<'a> Flow<'a> {
                 ("grant_type".to_string(), "urn:ietf:params:oauth:grant-type:device_code".to_string()),
                 ("device_code".to_string(), device_code.clone()),
             ];
-            let basic = self.client_params(&mut params);
+            let Ok(basic) = self.client_params(&mut params, "Wait for user") else { return None };
             let r = self.http.post_form(&token_url, &params, basic.as_ref().map(|(a, b)| (a.as_str(), b.as_str()))).await;
             let Ok(r) = r else { continue };
             let err = r.json.as_ref().and_then(|j| j.get("error")).and_then(|v| v.as_str()).unwrap_or("").to_string();
@@ -900,7 +924,9 @@ pub async fn action(cfg: &OauthConfig, key: &str, hooks: &dyn FlowHooks, what: A
                 let token = if matches!(what, Action::Revoke) { t.refresh_token.clone().unwrap_or(t.access_token.clone()) } else { t.access_token.clone() };
                 let hint = if matches!(what, Action::Revoke) && t.refresh_token.is_some() { "refresh_token" } else { "access_token" };
                 let mut params = vec![("token".to_string(), token), ("token_type_hint".to_string(), hint.to_string())];
-                let basic = f.client_params(&mut params);
+                let Ok(basic) = f.client_params(&mut params, title) else {
+                    return FlowResult { steps: f.steps, warnings: f.warnings, ..Default::default() };
+                };
                 let t0 = Instant::now();
                 match f.http.post_form(&url, &params, basic.as_ref().map(|(a, b)| (a.as_str(), b.as_str()))).await {
                     Ok(r) => {

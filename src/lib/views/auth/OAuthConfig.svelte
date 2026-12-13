@@ -144,6 +144,14 @@
 		['none', 'none: silent, fail if interaction is needed']
 	];
 	let promptValue = $derived(((cfg.authorize_params as Record<string, string> | undefined)?.prompt ?? '').trim());
+	let authMethodUnsupported = $derived.by(() => {
+		const supported = discovered.token_endpoint_auth_methods as string[] | undefined;
+		if (!supported?.length) return false;
+		const m = str('client_auth') || 'basic';
+		const name = m === 'basic' ? 'client_secret_basic' : m === 'post' ? 'client_secret_post' : m;
+		return !supported.includes(name);
+	});
+
 	let promptUnsupported = $derived.by(() => {
 		const supported = discovered.prompt_values_supported as string[] | undefined;
 		return !!supported?.length && promptValue.split(/\s+/).some((p) => !supported.includes(p));
@@ -253,7 +261,7 @@
 	</div>
 
 	{@render field('client_id', 'Client ID')}
-	{#if str('client_auth') !== 'none'}
+	{#if str('client_auth') !== 'none' && str('client_auth') !== 'private_key_jwt'}
 		{@render field('client_secret', 'Client secret', '{{secret.clientSecret}}', true)}
 	{/if}
 	<div class="flex items-start gap-3">
@@ -261,9 +269,25 @@
 		<select class="k-field !w-72 !border-line !bg-input !font-sans" value={str('client_auth') || 'basic'} onchange={(e) => set('client_auth', (e.currentTarget as HTMLSelectElement).value === 'basic' ? undefined : (e.currentTarget as HTMLSelectElement).value)}>
 			<option value="basic">client_secret_basic (header)</option>
 			<option value="post">client_secret_post (body)</option>
+			<option value="private_key_jwt">private_key_jwt (signed assertion)</option>
 			<option value="none">none (public client)</option>
 		</select>
 	</div>
+	{#if authMethodUnsupported}
+		<p class="-mt-2 ml-[156px] text-[12px] text-post">The provider does not list {str('client_auth') === 'private_key_jwt' ? 'private_key_jwt' : 'this method'} in token_endpoint_auth_methods_supported.</p>
+	{/if}
+	{#if str('client_auth') === 'private_key_jwt'}
+		{@render field('private_key', 'Private key', '{{secret.privateKey}}', true, 'PEM text, best kept as a secret, or an absolute path to the key file. The public key must be registered for the client.')}
+		<div class="flex items-start gap-3">
+			{@render row('Algorithm')}
+			<select class="k-field !w-72 !border-line !bg-input !font-sans" value={str('assertion_alg') || ''} onchange={(e) => set('assertion_alg', (e.currentTarget as HTMLSelectElement).value || undefined)}>
+				<option value="">From the key (RS256 or ES256)</option>
+				{#each ['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'EdDSA'] as a}<option>{a}</option>{/each}
+			</select>
+		</div>
+		{@render field('key_id', 'Key ID', 'kid in the JWT header, optional')}
+		{@render field('assertion_audience', 'Audience', 'token endpoint', false, 'aud of the assertion. Empty means the token endpoint, which most providers expect.')}
+	{/if}
 
 	<div class="flex items-start gap-3">
 		{@render row('Scopes')}

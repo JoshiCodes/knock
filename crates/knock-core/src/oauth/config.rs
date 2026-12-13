@@ -20,6 +20,8 @@ pub enum ClientAuth {
     Basic,
     Post,
     None,
+    /// RFC 7523 client assertion signed with the client's private key.
+    PrivateKeyJwt,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,6 +50,12 @@ pub struct OauthConfig {
     pub client_id: String,
     pub client_secret: String,
     pub client_auth: ClientAuth,
+    /// private_key_jwt: inline PEM (usually a secret) or an absolute path.
+    pub private_key: String,
+    pub assertion_alg: String,
+    pub key_id: String,
+    /// Audience of the client assertion; the token endpoint when empty.
+    pub assertion_audience: String,
     pub scopes: Vec<String>,
     pub audience: String,
     pub resource: String,
@@ -87,6 +95,7 @@ impl OauthConfig {
         let client_auth = match cfg.str("client_auth").unwrap_or("basic") {
             "post" | "client_secret_post" => ClientAuth::Post,
             "none" => ClientAuth::None,
+            "private_key_jwt" => ClientAuth::PrivateKeyJwt,
             _ => ClientAuth::Basic,
         };
         let redirect_mode = match cfg.str("redirect_mode").unwrap_or("loopback") {
@@ -127,6 +136,10 @@ impl OauthConfig {
             client_id: s("client_id"),
             client_secret: s("client_secret"),
             client_auth,
+            private_key: s("private_key"),
+            assertion_alg: s("assertion_alg"),
+            key_id: s("key_id"),
+            assertion_audience: s("assertion_audience"),
             scopes: scopes_raw.split([' ', ',']).filter(|x| !x.is_empty()).map(str::to_string).collect(),
             audience: s("audience"),
             resource: s("resource"),
