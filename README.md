@@ -12,13 +12,14 @@ An offline desktop API client for REST, GraphQL and WebSocket. No account, no cl
 ## Features
 
 - HTTP/1.1 and HTTP/2, every method, query and path parameters synced with the URL, all body types, timeouts, redirect chain, TLS options, proxies, extra CA bundles, client certificates (PEM, PKCS#12), cookie jar per collection
-- Auth: Basic, Bearer, API key, Digest, JWT, AWS SigV4, OAuth 1.0a, OAuth 2.0 (authorization code + PKCE, client credentials, device code, password), OpenID Connect with ID token validation against the JWKS
+- Auth: Basic, Bearer, API key, Digest, JWT, AWS SigV4, OAuth 1.0a, OAuth 2.0 (authorization code + PKCE, client credentials, device code, password; client secret or private_key_jwt), OpenID Connect with ID token validation against the JWKS
 - Variables in every field with scopes runtime → request → folder → environment → collection → global, hover for value and origin, dynamic values (`{{$uuid}}`, `{{$timestamp}}`, …), extract rules for chaining
 - Secrets in the system keyring (Secret Service / KWallet) or a gitignored `*.secrets.yaml`, masked in history and exports
 - Response viewer with JSON tree, search and JSONPath filter, previews for HTML, images and PDF, diff against the previous response, timeline, bodies up to 50 MB without freezing
 - GraphQL with schema introspection, autocomplete and an explorer; WebSocket with composer, saved messages and a live log
 - Assertions, small JavaScript scripts before send and after the response (QuickJS sandbox), a runner for folders and collections, JUnit and JSON reports
-- Import from Postman, Bruno, Insomnia, OpenAPI and cURL; code snippets for cURL, fetch, Python, HTTPie, Go and PowerShell
+- Import from Postman, Bruno, Insomnia, OpenAPI and cURL; export as Postman or OpenAPI 3.1; code snippets for cURL, fetch, Python, HTTPie, Go and PowerShell
+- History of every request sent, with secrets masked; save any entry as a request
 
 ## Collection format
 
