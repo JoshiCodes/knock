@@ -27,6 +27,7 @@ pub struct EffectiveAuth {
 }
 
 /// Everything needed to resolve and send one request of a collection.
+#[derive(Clone)]
 pub struct RequestContext {
     pub resolver: Resolver,
     pub auth: EffectiveAuth,

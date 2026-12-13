@@ -113,7 +113,7 @@
 						<div class="mono break-all text-fg-muted">{it.url}</div>
 						{#if it.error}<div class="mt-1 text-delete">{it.error}</div>{/if}
 						{#each it.asserts as a}
-							<div class="mt-1 flex gap-2"><span class={a.passed ? 'text-ok' : 'text-delete'}>{a.passed ? 'pass' : 'fail'}</span><span>{a.label}</span>{#if !a.passed}<span class="text-fg-muted">expected {a.expected}, got {a.actual}</span>{/if}</div>
+							<div class="mt-1 flex gap-2"><span class={a.passed ? 'text-ok' : 'text-delete'}>{a.passed ? 'pass' : 'fail'}</span><span>{a.label}</span>{#if !a.passed}<span class="text-fg-muted">{a.script ? a.actual : `expected ${a.expected}, got ${a.actual}`}</span>{/if}</div>
 						{/each}
 						<button class="mt-2 text-accent hover:underline" onclick={() => (ws.openRequest(col, it.id, false), close())}>Open request</button>
 					</div>

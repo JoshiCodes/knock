@@ -126,6 +126,45 @@ impl Resolver {
         self.layers.insert(0, layer);
     }
 
+    /// Sets a runtime value, adding the runtime layer if there is none.
+    pub fn set_runtime(&mut self, name: &str, value: &str) {
+        if !matches!(self.layers.first(), Some(l) if l.scope == Scope::Runtime) {
+            self.push_front(Layer::new(Scope::Runtime, "runtime", IndexMap::new()));
+        }
+        self.layers[0].vars.insert(name.to_string(), value.to_string());
+    }
+
+    /// Resolved value for scripts. None for secrets and for anything that
+    /// uses one, so scripts never see a secret in clear text.
+    pub fn public_value(&self, name: &str) -> Option<String> {
+        if self.uses_secret(name, 0) {
+            return None;
+        }
+        if name.starts_with('$') {
+            return Some(self.apply(&format!("{{{{{name}}}}}")));
+        }
+        let (v, ..) = self.lookup_raw(name)?;
+        Some(self.apply(&v))
+    }
+
+    fn uses_secret(&self, name: &str, depth: usize) -> bool {
+        if depth > MAX_DEPTH {
+            return false;
+        }
+        if name.starts_with("secret.") || name.starts_with("oauth.") {
+            return true;
+        }
+        if name.starts_with('$') {
+            return references(name).iter().any(|r| self.uses_secret(r, depth + 1));
+        }
+        for l in &self.layers {
+            if let Some(v) = l.vars.get(name) {
+                return l.secret.contains(name) || references(v).iter().any(|r| self.uses_secret(r, depth + 1));
+            }
+        }
+        false
+    }
+
     pub fn resolve(&self, text: &str) -> Resolution {
         let mut res = Resolution::default();
         let mut stack = Vec::new();
@@ -423,6 +462,23 @@ mod tests {
         let r = Resolver::new(vec![env], Arc::new(S));
         assert_eq!(r.apply("Bearer {{token}} {{secret.pw}}"), "Bearer s3cret-token s3cret-pw");
         assert_eq!(r.mask("x s3cret-token y s3cret-pw"), format!("x {MASK} y {MASK}"));
+    }
+
+    #[test]
+    fn public_values_hide_secrets() {
+        let mut env = layer(Scope::Environment, &[("token", ""), ("auth", "Bearer {{token}}"), ("pw", "{{secret.pw}}"), ("host", "api")]);
+        env.secret.insert("token".into());
+        let mut r = Resolver::new(vec![env], Arc::new(S));
+        assert_eq!(r.public_value("host").as_deref(), Some("api"));
+        assert_eq!(r.public_value("token"), None);
+        assert_eq!(r.public_value("auth"), None);
+        assert_eq!(r.public_value("pw"), None);
+        assert_eq!(r.public_value("secret.pw"), None);
+        assert_eq!(r.public_value("$base64({{pw}})"), None);
+        assert_eq!(r.public_value("nope"), None);
+        assert!(r.secret_values().is_empty());
+        r.set_runtime("host", "other");
+        assert_eq!(r.apply("{{host}}"), "other");
     }
 
     #[test]

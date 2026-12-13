@@ -103,9 +103,17 @@ export interface Request {
 	vars?: Record<string, string>;
 	extract?: ExtractRule[];
 	assert?: AssertRule[];
+	scripts?: Scripts;
 	settings?: RequestSettings;
 	schema?: Json;
 	docs?: string;
+	[extra: string]: unknown;
+}
+
+/** JavaScript run before sending and after the response. */
+export interface Scripts {
+	pre?: string;
+	post?: string;
 	[extra: string]: unknown;
 }
 
@@ -293,6 +301,13 @@ export interface AssertResult {
 	passed: boolean;
 	expected: string;
 	actual: string;
+	/** A knock.test from a script; actual holds the error. */
+	script?: boolean;
+}
+export interface ScriptLog {
+	phase: 'pre' | 'post';
+	level: 'log' | 'info' | 'warn' | 'error';
+	message: string;
 }
 export interface Extracted {
 	var: string;
@@ -310,6 +325,7 @@ export interface RunOutput {
 	missing: string[];
 	retried: boolean;
 	jar?: string | null;
+	logs?: ScriptLog[];
 }
 export interface SendResult {
 	output: RunOutput;

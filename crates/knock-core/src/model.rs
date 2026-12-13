@@ -213,6 +213,8 @@ pub struct Request {
     pub extract: Vec<ExtractRule>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub assert: Vec<AssertRule>,
+    #[serde(default, skip_serializing_if = "Scripts::is_empty")]
+    pub scripts: Scripts,
     #[serde(default, skip_serializing_if = "RequestSettings::is_default")]
     pub settings: RequestSettings,
     /// JSON Schema (inline or `$ref` to a file / OpenAPI pointer) describing the body.
@@ -244,6 +246,7 @@ impl Default for Request {
             vars: IndexMap::new(),
             extract: Vec::new(),
             assert: Vec::new(),
+            scripts: Scripts::default(),
             settings: RequestSettings::default(),
             schema: None,
             docs: None,
@@ -310,6 +313,23 @@ pub struct Body {
 impl Body {
     fn is_none(&self) -> bool {
         self.kind == BodyType::None && self.content.is_empty()
+    }
+}
+
+/// JavaScript run before sending and after the response, see `script.rs`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Scripts {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub pre: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub post: String,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+impl Scripts {
+    pub fn is_empty(&self) -> bool {
+        self.pre.trim().is_empty() && self.post.trim().is_empty() && self.extra.is_empty()
     }
 }
 
@@ -703,6 +723,9 @@ extract:
   - { var: userId, from: json, path: $.id }
 assert:
   - { on: status, equals: 201 }
+scripts:
+  post: |
+    knock.test("has id", () => knock.assert(knock.response.json().id));
 futureField:
   nested: true
 "#;
@@ -720,8 +743,13 @@ futureField:
         let out = serde_yaml_ng::to_string(&r).unwrap();
         assert!(out.contains("futureField"));
         assert!(out.contains("content: |"), "body should stay a block scalar:\n{out}");
+        assert!(out.contains("post: |"), "scripts should stay block scalars:\n{out}");
+        assert!(!out.contains("pre:"), "{out}");
         let again: Request = serde_yaml_ng::from_str(&out).unwrap();
         assert_eq!(again.body, r.body);
+        assert_eq!(again.scripts, r.scripts);
+        let plain = serde_yaml_ng::to_string(&Request::default()).unwrap();
+        assert!(!plain.contains("scripts"), "{plain}");
     }
 
     #[test]

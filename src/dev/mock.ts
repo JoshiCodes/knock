@@ -70,7 +70,11 @@ const requests: Record<string, unknown> = {
 			{ on: 'status', equals: 200 },
 			{ on: 'json', path: '$.user.id', exists: true },
 			{ on: 'time', lt: 500 }
-		]
+		],
+		scripts: {
+			pre: 'knock.vars.set("tenant", "acme");\nconsole.log("tenant", knock.vars.get("tenant"));\n',
+			post: 'const body = knock.response.json();\nknock.test("user has roles", () => knock.assert(body.user.roles.length > 0));\nknock.test("session needs MFA", () => knock.assert(body.session.mfa, "mfa should be on for admins"));\n'
+		}
 	}
 };
 
@@ -108,12 +112,18 @@ const response = {
 		asserts: [
 			{ index: 0, label: 'status equals', passed: true, expected: '200', actual: '200' },
 			{ index: 1, label: 'json $.user.id exists', passed: true, expected: 'true', actual: '"u_8f2"' },
-			{ index: 2, label: 'response time (ms) <', passed: true, expected: '500', actual: '42' }
+			{ index: 2, label: 'response time (ms) <', passed: true, expected: '500', actual: '42' },
+			{ index: 0, label: 'user has roles', passed: true, expected: '', actual: '', script: true },
+			{ index: 0, label: 'session needs MFA', passed: false, expected: '', actual: 'mfa should be on for admins', script: true }
 		],
 		extracted: [{ var: 'token', value: 'eyJhbGciOi…', persist: false, error: null }],
 		error: null,
 		missing: [],
-		retried: false
+		retried: false,
+		logs: [
+			{ phase: 'pre', level: 'log', message: 'tenant acme' },
+			{ phase: 'post', level: 'warn', message: 'token expires in 900 s' }
+		]
 	},
 	body_id: 'b1',
 	history_id: 1,

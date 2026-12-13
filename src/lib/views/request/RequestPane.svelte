@@ -4,6 +4,7 @@
 	import BodyPanel from './BodyPanel.svelte';
 	import AuthPanel from '$lib/views/auth/AuthPanel.svelte';
 	import RulesPanel from './RulesPanel.svelte';
+	import ScriptsPanel from './ScriptsPanel.svelte';
 	import SettingsPanel from './SettingsPanel.svelte';
 	import GraphqlPanel from './GraphqlPanel.svelte';
 	import InheritedHeaders from './InheritedHeaders.svelte';
@@ -15,7 +16,7 @@
 	let { tab }: { tab: Tab } = $props();
 	let req = $derived(tab.draft!);
 
-	type Section = 'params' | 'body' | 'query' | 'headers' | 'auth' | 'vars' | 'rules' | 'settings' | 'docs';
+	type Section = 'params' | 'body' | 'query' | 'headers' | 'auth' | 'vars' | 'rules' | 'scripts' | 'settings' | 'docs';
 	let section = $state<Section>((localStorage.getItem('knock.reqSection') as Section) ?? 'params');
 	let headersBulk = $state(false);
 	let paramsBulk = $state(false);
@@ -26,6 +27,7 @@
 	$effect(() => {
 		if (req.type === 'graphql' && (section === 'params' || section === 'body')) section = 'query';
 		if (req.type !== 'graphql' && section === 'query') section = 'params';
+		if (req.type === 'ws' && (section === 'rules' || section === 'scripts')) section = 'params';
 	});
 
 	let pathRows = $derived<KeyValue[]>(Object.entries(req.params!.path).map(([name, value]) => ({ name, value })));
@@ -49,6 +51,7 @@
 		);
 		if (req.type !== 'ws') {
 			s.push({ id: 'rules', label: 'Tests', badge: count((req.assert?.length ?? 0) + (req.extract?.length ?? 0)) });
+			s.push({ id: 'scripts', label: 'Scripts', badge: req.scripts?.pre?.trim() || req.scripts?.post?.trim() ? '•' : '' });
 		}
 		s.push({ id: 'settings', label: 'Settings' }, { id: 'docs', label: 'Docs', badge: req.docs ? '•' : '' });
 		return s;
@@ -121,6 +124,8 @@
 			</div>
 		{:else if section === 'rules'}
 			<RulesPanel {tab} />
+		{:else if section === 'scripts'}
+			<ScriptsPanel {tab} />
 		{:else if section === 'settings'}
 			<SettingsPanel bind:settings={req.settings!} />
 		{:else if section === 'docs'}

@@ -54,7 +54,7 @@
 
 	let results = $derived(tab.result?.result.output.asserts ?? []);
 	let extracted = $derived(tab.result?.result.output.extracted ?? []);
-	const resultFor = (i: number) => results.filter((a) => a.index === i);
+	const resultFor = (i: number) => results.filter((a) => a.index === i && !a.script);
 	const needsPath = (t: AssertTarget) => t === 'header' || t === 'json';
 
 	function addAssert() {

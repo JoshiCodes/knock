@@ -6,6 +6,7 @@ use crate::checks::{run_asserts, run_extracts, AssertResult, Extracted};
 use crate::http::{Engine, Response, TransportOptions};
 use crate::model::*;
 use crate::prepare::{prepare, Prepared, PreparedBody, RequestContext};
+use crate::script::{self, Phase, ScriptLog, ScriptRequest, ScriptResponse};
 use serde::Serialize;
 
 #[derive(Debug, Clone, Serialize)]
@@ -29,6 +30,8 @@ pub struct RunOutput {
     pub retried: bool,
     /// Cookie jar the request used, if any.
     pub jar: Option<String>,
+    /// console output of the request's scripts.
+    pub logs: Vec<ScriptLog>,
 }
 
 impl RunOutput {
@@ -114,7 +117,34 @@ pub async fn execute(
         missing: Vec::new(),
         retried: false,
         jar: if req.settings.cookies { ctx.jar.clone() } else { None },
+        logs: Vec::new(),
     };
+
+    // The pre-request script runs on the request as written, before any
+    // {{var}} is resolved, so what it sets with knock.vars.set is used by
+    // the request it edits.
+    let (pre_req, pre_ctx);
+    let (req, ctx) = if req.scripts.pre.trim().is_empty() {
+        (req, ctx)
+    } else {
+        let mut r = req.clone();
+        let mut c = ctx.clone();
+        let o = script::run(Phase::Pre, &req.scripts.pre, &script_request(req), None, ctx.resolver.clone());
+        if let Some(sr) = &o.request {
+            apply_script_request(&mut r, sr);
+        }
+        for v in &o.vars {
+            c.resolver.set_runtime(&v.name, &v.value);
+        }
+        if let Some(e) = take_script_results(&mut out, o, &ctx.resolver) {
+            out.error = Some(format!("pre-request script failed: {e}"));
+            return out;
+        }
+        pre_req = r;
+        pre_ctx = c;
+        (&pre_req, &pre_ctx)
+    };
+
     let base = match prepare(req, ctx) {
         Ok(p) => p,
         Err(e) => {
@@ -150,8 +180,7 @@ pub async fn execute(
                         auth::Step::new("challenge", "Read server challenge", auth::StepStatus::Error, "the 401 response has no Digest challenge")
                             .hint("The server does not ask for Digest auth. Check the WWW-Authenticate header in the response, it names the scheme the server wants."),
                     );
-                    out.asserts = run_asserts(&req.assert, &resp);
-                    out.response = Some(resp);
+                    check(&mut out, req, ctx, resp);
                     return out;
                 };
                 let challenge = challenge.to_string();
@@ -183,9 +212,7 @@ pub async fn execute(
                                         .hint("Wrong username or password, or the server wants a different algorithm or qop. Compare realm and algorithm in the steps above with the server's configuration."),
                                 );
                             }
-                            out.asserts = run_asserts(&req.assert, &resp);
-                            out.extracted = run_extracts(&req.extract, &resp);
-                            out.response = Some(resp);
+                            check(&mut out, req, ctx, resp);
                         }
                         Err(e) => out.error = Some(format!("{e:#}")),
                     }
@@ -201,13 +228,117 @@ pub async fn execute(
                 if !out.auth.kind.is_empty() && out.auth.kind != "none" {
                     out.auth.steps.push(send_step(&out.auth, resp.status));
                 }
-                out.asserts = run_asserts(&req.assert, &resp);
-                out.extracted = run_extracts(&req.extract, &resp);
-                out.response = Some(resp);
+                check(&mut out, req, ctx, resp);
             }
             Err(e) => out.error = Some(format!("{e:#}")),
         }
         return out;
+    }
+}
+
+/// After the response: extract rules first, then the post-response script
+/// (which already sees the extracted values), then the assertions. Script
+/// tests are listed after the assertions.
+fn check(out: &mut RunOutput, req: &Request, ctx: &RequestContext, resp: Response) {
+    out.extracted.extend(run_extracts(&req.extract, &resp));
+    let mut tests = Vec::new();
+    if !req.scripts.post.trim().is_empty() {
+        let mut resolver = ctx.resolver.clone();
+        for x in &out.extracted {
+            if let Some(v) = &x.value {
+                resolver.set_runtime(&x.var, v);
+            }
+        }
+        let mask = |s: &str| ctx.resolver.mask(s);
+        let sent = out.request.as_ref().map(|r| ScriptRequest {
+            method: r.method.clone(),
+            url: mask(&r.url),
+            headers: r.headers.iter().map(|(k, v)| (k.clone(), mask(v))).collect(),
+            body: mask(&r.body),
+        });
+        let sr = ScriptResponse {
+            status: resp.status,
+            status_text: resp.status_text.clone(),
+            headers: resp.headers.clone(),
+            body: resp.text(),
+            time: resp.timings.total_ms.round(),
+        };
+        let o = script::run(Phase::Post, &req.scripts.post, &sent.unwrap_or_default(), Some(&sr), resolver);
+        let before = out.asserts.len();
+        if let Some(e) = take_script_results(out, o, &ctx.resolver) {
+            out.asserts.push(script_result(Phase::Post.label(), false, Some(e)));
+        }
+        tests = out.asserts.split_off(before);
+    }
+    out.asserts.extend(run_asserts(&req.assert, &resp));
+    out.asserts.extend(tests);
+    out.response = Some(resp);
+}
+
+/// The request as written, as a pre-request script sees it.
+fn script_request(req: &Request) -> ScriptRequest {
+    ScriptRequest {
+        method: req.method().to_string(),
+        url: req.url.clone(),
+        headers: req
+            .headers
+            .iter()
+            .filter(|h| h.enabled && !h.name.trim().is_empty())
+            .map(|h| (h.name.trim().to_string(), h.value.clone()))
+            .collect(),
+        body: match req.body.kind {
+            BodyType::Json | BodyType::Raw => req.body.content.clone(),
+            _ => String::new(),
+        },
+    }
+}
+
+/// Writes back what a pre-request script changed. Untouched parts stay as
+/// they are, so repeated headers survive a script that only edits the URL.
+fn apply_script_request(req: &mut Request, sr: &ScriptRequest) {
+    let before = script_request(req);
+    if sr.method != before.method {
+        req.method = Some(sr.method.trim().to_uppercase());
+    }
+    if sr.url != before.url {
+        req.url = sr.url.clone();
+    }
+    if sr.headers != before.headers {
+        req.headers = sr.headers.iter().map(|(k, v)| KeyValue::new(k, v)).collect();
+    }
+    if sr.body != before.body {
+        if !matches!(req.body.kind, BodyType::Json | BodyType::Raw) {
+            req.body.kind = BodyType::Raw;
+        }
+        req.body.content = sr.body.clone();
+    }
+}
+
+/// Moves logs, variables and tests of a script run into the output and
+/// returns the script's own error, if any.
+fn take_script_results(out: &mut RunOutput, o: script::Outcome, resolver: &crate::vars::Resolver) -> Option<String> {
+    for mut l in o.logs {
+        l.message = resolver.mask(&l.message);
+        out.logs.push(l);
+    }
+    for v in o.vars {
+        out.extracted.retain(|x| x.var != v.name);
+        out.extracted.push(Extracted { var: v.name, value: Some(v.value), persist: v.persist, error: None });
+    }
+    for t in o.tests {
+        out.asserts.push(script_result(&t.name, t.passed, t.error.map(|e| resolver.mask(&e))));
+    }
+    o.error.map(|e| resolver.mask(&e))
+}
+
+fn script_result(name: &str, passed: bool, error: Option<String>) -> AssertResult {
+    AssertResult {
+        index: 0,
+        label: name.to_string(),
+        passed,
+        expected: String::new(),
+        actual: error.unwrap_or_default(),
+        script: true,
     }
 }
 

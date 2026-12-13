@@ -12,6 +12,19 @@ pub struct AssertResult {
     pub passed: bool,
     pub expected: String,
     pub actual: String,
+    /// A `knock.test` from a script; `actual` holds the error.
+    pub script: bool,
+}
+
+impl AssertResult {
+    /// Why it failed, in one line.
+    pub fn detail(&self) -> String {
+        if self.script {
+            self.actual.clone()
+        } else {
+            format!("expected {}, got {}", self.expected, self.actual)
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -118,6 +131,7 @@ pub fn run_asserts(rules: &[AssertRule], resp: &Response) -> Vec<AssertResult> {
                 passed,
                 expected,
                 actual: show(&actual),
+                script: false,
             })
         };
         if let Some(e) = &rule.equals {

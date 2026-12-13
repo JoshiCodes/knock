@@ -8,6 +8,7 @@ use knock_core::model::{Auth, AuthConfig};
 use knock_core::oauth::{self, config::OauthConfig, FlowHooks, TokenSet};
 use knock_core::prepare::{ContextInput, RequestContext};
 use knock_core::runner::{self, RunDeps, RunOptions};
+use knock_core::script::Phase;
 use knock_core::secrets::{self, SecretStore};
 use knock_core::vars::{Resolver, MASK};
 use owo_colors::{OwoColorize, Stream::Stdout};
@@ -311,6 +312,10 @@ async fn send(file: &Path, env: Option<String>, verbose: bool, vars: indexmap::I
     let engine = Engine::new(std::env::temp_dir().join("knock-cli"));
     let host = CliHost { collection: c.manifest.id.clone(), env: env.clone() };
     let out = knock_core::run::execute(&engine, &req, &ctx, Some(&host)).await;
+    for l in &out.logs {
+        let tag = format!("[{}] {}", if l.phase == Phase::Pre { "pre" } else { "post" }, l.level);
+        eprintln!("{} {}", tag.if_supports_color(Stdout, |t| t.dimmed()), l.message);
+    }
     if let Some(e) = &out.error {
         eprintln!("{} {}", "error:".if_supports_color(Stdout, |t| t.red()), ctx.resolver.mask(e));
         for s in out.auth.steps.iter().filter(|s| s.status == StepStatus::Error) {
@@ -341,7 +346,7 @@ async fn send(file: &Path, env: Option<String>, verbose: bool, vars: indexmap::I
     let failed: Vec<_> = out.asserts.iter().filter(|a| !a.passed).collect();
     for a in &out.asserts {
         let mark = if a.passed { "✓".if_supports_color(Stdout, |t| t.green()).to_string() } else { "✗".if_supports_color(Stdout, |t| t.red()).to_string() };
-        eprintln!("{mark} {}{}", a.label, if a.passed { String::new() } else { format!(" (expected {}, got {})", a.expected, a.actual) });
+        eprintln!("{mark} {}{}", a.label, if a.passed { String::new() } else { format!(" ({})", a.detail()) });
     }
     Ok(if failed.is_empty() { 0 } else { 1 })
 }
@@ -375,7 +380,7 @@ async fn run(
         let status = it.status.map(|s| s.to_string()).unwrap_or_else(|| "ERR".into());
         println!("{mark} {:<7} {:<4} {:>6.0} ms  {}", it.method, status, it.ms, it.name);
         for a in it.asserts.iter().filter(|a| !a.passed) {
-            println!("    {} expected {}, got {}", a.label, a.expected, a.actual);
+            println!("    {}: {}", a.label, a.detail());
         }
         if let Some(e) = &it.error {
             println!("    {}", e.if_supports_color(Stdout, |t| t.dimmed()));

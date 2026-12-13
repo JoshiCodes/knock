@@ -33,6 +33,7 @@
 		if (!o) return;
 		const authFailed = o.auth.steps.some((s) => s.status === 'error');
 		if (authFailed) section = 'auth';
+		else if (o.error?.startsWith('pre-request script') && o.logs?.length) section = 'tests';
 	});
 
 	let assertsPassed = $derived(out?.asserts.filter((a) => a.passed).length ?? 0);

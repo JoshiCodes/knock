@@ -10,6 +10,7 @@ pub mod oauth;
 pub mod prepare;
 pub mod run;
 pub mod runner;
+pub mod script;
 pub mod secrets;
 pub mod update;
 pub mod vars;

@@ -17,7 +17,7 @@ An offline desktop API client for REST, GraphQL and WebSocket. No account, no cl
 - Secrets in the system keyring (Secret Service / KWallet) or a gitignored `*.secrets.yaml`, masked in history and exports
 - Response viewer with JSON tree, search and JSONPath filter, previews for HTML, images and PDF, diff against the previous response, timeline, bodies up to 50 MB without freezing
 - GraphQL with schema introspection, autocomplete and an explorer; WebSocket with composer, saved messages and a live log
-- Assertions, a runner for folders and collections, JUnit and JSON reports
+- Assertions, small JavaScript scripts before send and after the response (QuickJS sandbox), a runner for folders and collections, JUnit and JSON reports
 - Import from Postman, Bruno, Insomnia, OpenAPI and cURL; code snippets for cURL, fetch, Python, HTTPie, Go and PowerShell
 
 ## Collection format
@@ -51,9 +51,27 @@ extract:
   - { var: userId, from: json, path: $.id }
 assert:
   - { on: status, equals: 201 }
+scripts:
+  post: |
+    knock.test("user has an id", () => knock.assert(knock.response.json().id));
 ```
 
 Unknown fields are kept when knock saves a file, and changes from git or an editor are picked up live.
+
+### Scripts
+
+`scripts.pre` runs before `{{variables}}` are resolved and may change `knock.request` (`method`, `url`, `headers`, `body`); `scripts.post` runs after extract rules and before assertions. Both get one global `knock`:
+
+| | |
+| --- | --- |
+| `knock.request` | `method`, `url`, `headers` (plain object with `get`, `set`, `remove`, `has`), `body`. Read-only after the response |
+| `knock.response` | `status`, `statusText`, `headers`, `body`, `time` (ms), `json()`. After the response only |
+| `knock.vars.get(name)`, `knock.vars.set(name, value, { persist })` | Runtime variables, the same as extract rules set |
+| `knock.env.get(name)` | Resolved value of a variable; `undefined` for secrets and anything built from one |
+| `knock.test(name, fn)`, `knock.assert(cond, message)` | Named tests, listed with the assertions and counted by `knock run` |
+| `console.log`, `info`, `warn`, `error` | Shown under Tests in the response |
+
+Scripts run in QuickJS with no network, files or modules, 64 MB of memory and 1 s each. An error in `pre` cancels the send; an error in `post` shows as a failed test. Scripts from imported collections are never converted.
 
 ## Command line
 

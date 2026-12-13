@@ -232,12 +232,7 @@ pub fn to_junit(r: &RunReport) -> String {
             out.push_str(&format!("      <error message=\"{}\"/>\n", xml(e)));
         }
         for a in it.asserts.iter().filter(|a| !a.passed) {
-            out.push_str(&format!(
-                "      <failure message=\"{}\">expected {}, got {}</failure>\n",
-                xml(&a.label),
-                xml(&a.expected),
-                xml(&a.actual)
-            ));
+            out.push_str(&format!("      <failure message=\"{}\">{}</failure>\n", xml(&a.label), xml(&a.detail())));
         }
         out.push_str("    </testcase>\n");
     }
