@@ -701,35 +701,93 @@ pub fn import_detect(text: String) -> Option<ImportKind> {
     importer::detect(&text)
 }
 
-/// Imports a file or folder (Bruno) into a new collection at `dest` and opens it.
+/// Imports a file, a folder (Bruno) or a URL into a new collection at `dest`
+/// and opens it. `name` renames the collection; `base_url` sets `baseUrl` of
+/// the local environment for OpenAPI specs.
 #[tauri::command]
-pub fn import_source(app: AppHandle, state: State<'_, AppState>, source: String, dest: String) -> Res<(ImportReport, CollectionView)> {
+pub async fn import_source(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    source: String,
+    dest: String,
+    name: Option<String>,
+    base_url: Option<String>,
+) -> Res<(ImportReport, CollectionView)> {
     let src = PathBuf::from(&source);
     let dest_path = PathBuf::from(&dest);
-    let report = if src.is_dir() {
+    let report = if !source.starts_with("http") && src.is_dir() {
         importer::import_folder(&src, &dest_path).map_err(errx)?
     } else {
-        let text = std::fs::read_to_string(&src).map_err(|e| format!("{source}: {e}"))?;
-        import_text_into(&text, &dest_path)?
+        let (text, mut origin) = openapi_sync::load(&source, None).await.map_err(errx)?;
+        origin.base_url = base_url;
+        import_text_into(&text, &dest_path, &origin)?
     };
-    let c = Collection::open(&report.collection_root).map_err(errx)?;
-    let view = register(&app, &state, c)?;
-    Ok((report, view))
+    finish_import(&app, &state, report, name)
 }
 
 #[tauri::command]
-pub fn import_text(app: AppHandle, state: State<'_, AppState>, text: String, dest: String) -> Res<(ImportReport, CollectionView)> {
-    let report = import_text_into(&text, &PathBuf::from(&dest))?;
-    let c = Collection::open(&report.collection_root).map_err(errx)?;
-    let view = register(&app, &state, c)?;
+pub fn import_text(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    text: String,
+    dest: String,
+    name: Option<String>,
+    base_url: Option<String>,
+) -> Res<(ImportReport, CollectionView)> {
+    let origin = importer::Origin { base_url, ..Default::default() };
+    let report = import_text_into(&text, &PathBuf::from(&dest), &origin)?;
+    finish_import(&app, &state, report, name)
+}
+
+fn finish_import(app: &AppHandle, state: &AppState, report: ImportReport, name: Option<String>) -> Res<(ImportReport, CollectionView)> {
+    let mut c = Collection::open(&report.collection_root).map_err(errx)?;
+    if let Some(n) = name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty()) {
+        let mut m = c.manifest.clone();
+        m.name = n;
+        c.save_manifest(&m).map_err(errx)?;
+        c.reload().map_err(errx)?;
+    }
+    let view = register(app, state, c)?;
     Ok((report, view))
 }
 
-fn import_text_into(text: &str, dest: &std::path::Path) -> Res<ImportReport> {
+// ---------------------------------------------------------------- OpenAPI update
+
+use knock_core::import::openapi_sync::{self, OpenapiInfo, OpenapiPlan};
+
+#[tauri::command]
+pub fn openapi_info(state: State<'_, AppState>, col: String) -> Res<OpenapiInfo> {
+    state.with_collection(&col, |c| Ok(openapi_sync::info(c))).map_err(errx)
+}
+
+async fn openapi_load(state: &AppState, col: &str, source: Option<String>) -> Res<(Collection, String, importer::Origin)> {
+    let c = state.with_collection(col, |c| Collection::open(&c.root)).map_err(errx)?;
+    let source = match source.filter(|s| !s.trim().is_empty()).or_else(|| openapi_sync::info(&c).source) {
+        Some(s) => s,
+        None => return Err("this collection has no OpenAPI source yet; choose a file or URL".into()),
+    };
+    let (text, origin) = openapi_sync::load(&source, Some(&c.root)).await.map_err(errx)?;
+    Ok((c, text, origin))
+}
+
+#[tauri::command]
+pub async fn openapi_plan(state: State<'_, AppState>, col: String, source: Option<String>) -> Res<OpenapiPlan> {
+    let (c, text, origin) = openapi_load(&state, &col, source).await?;
+    openapi_sync::plan(&c, &text, &origin).map_err(errx)
+}
+
+#[tauri::command]
+pub async fn openapi_apply(state: State<'_, AppState>, col: String, source: Option<String>, delete_removed: bool) -> Res<(OpenapiPlan, CollectionView)> {
+    let (c, text, origin) = openapi_load(&state, &col, source).await?;
+    let plan = openapi_sync::apply(&c, &text, &origin, delete_removed).map_err(errx)?;
+    Ok((plan, after_edit(&state, &col)?))
+}
+
+fn import_text_into(text: &str, dest: &std::path::Path, origin: &importer::Origin) -> Res<ImportReport> {
     match importer::detect(text) {
         Some(ImportKind::PostmanCollection) => importer::import_postman(text, dest).map_err(errx),
         Some(ImportKind::Insomnia) => importer::import_insomnia(text, dest).map_err(errx),
-        Some(ImportKind::Openapi) => importer::import_openapi(text, dest).map_err(errx),
+        Some(ImportKind::Openapi) => importer::import_openapi_from(text, dest, origin).map_err(errx),
         Some(ImportKind::Curl) => {
             let mut req = importer::parse_curl(text).map_err(errx)?;
             let name = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Imported".into());

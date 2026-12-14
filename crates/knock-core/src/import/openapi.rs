@@ -6,6 +6,7 @@ use crate::model::*;
 use anyhow::{anyhow, bail, Context, Result};
 use indexmap::IndexMap;
 use serde_json::{json, Map, Value};
+use serde_yaml_ng::Value as Yaml;
 use std::path::Path;
 
 const MAX_DEPTH: usize = 8;
@@ -13,32 +14,29 @@ const MAX_DEPTH: usize = 8;
 const INLINE_DEPTH: usize = 40;
 const METHODS: &[&str] = &["get", "put", "post", "delete", "options", "head", "patch", "trace"];
 
+/// Where a spec came from, remembered so the collection can be updated later.
+#[derive(Debug, Clone, Default)]
+pub struct Origin {
+    /// File path or URL as the user gave it.
+    pub source: Option<String>,
+    /// For a spec fetched over HTTP: scheme and host, used when the spec has
+    /// no servers or only relative ones.
+    pub base: Option<String>,
+    /// Chosen by the user at import: the local environment's `baseUrl`.
+    pub base_url: Option<String>,
+}
+
 pub fn import_openapi(text: &str, dest: &Path) -> Result<ImportReport> {
-    let yaml: serde_yaml_ng::Value = serde_yaml_ng::from_str(text).context("the file is neither valid JSON nor YAML")?;
-    let doc = yaml_to_json(yaml);
+    import_openapi_from(text, dest, &Origin::default())
+}
+
+pub fn import_openapi_from(text: &str, dest: &Path, origin: &Origin) -> Result<ImportReport> {
+    let doc = parse(text)?;
     let spec = Spec::new(&doc)?;
 
     let title = doc.pointer("/info/title").and_then(Value::as_str).unwrap_or("Imported API");
     let mut w = Writer::start(dest, title)?;
     let mut warnings = Vec::new();
-
-    // Environments from servers.
-    let servers = spec.servers();
-    let base = servers.first().map(|(_, u)| u.clone()).unwrap_or_else(|| "http://localhost".into());
-    w.reset_local_env([("baseUrl".to_string(), base)].into_iter().collect())?;
-    for (i, (label, url)) in servers.iter().enumerate().skip(1) {
-        let name = if label.is_empty() { format!("server {}", i + 1) } else { label.clone() };
-        let env = Environment {
-            vars: [("baseUrl".to_string(), EnvVar { value: url.clone(), secret: false, description: None })]
-                .into_iter()
-                .collect(),
-            ..Default::default()
-        };
-        if slugify(&name) == "local" {
-            continue;
-        }
-        w.environment(&name, env, IndexMap::new())?;
-    }
 
     // Collection auth and docs.
     let schemes = spec.security_schemes();
@@ -50,11 +48,16 @@ pub fn import_openapi(text: &str, dest: &Path) -> Result<ImportReport> {
         .as_deref()
         .and_then(|n| schemes.get(n).map(|s| spec.map_scheme(n, s, &mut warnings)))
         .unwrap_or(Auth::None);
+    let mut placeholders: IndexMap<String, Placeholder> = IndexMap::new();
+    collect_placeholders(&coll_auth, global_scheme.as_deref().unwrap_or(""), &mut placeholders);
     let docs = doc.pointer("/info/description").and_then(Value::as_str).unwrap_or("").to_string();
+    let version = doc.pointer("/info/version").map(|v| super::text(Some(v))).unwrap_or_default();
     w.manifest(|m| {
         if !docs.trim().is_empty() {
             m.extra.insert("docs".into(), docs.into());
         }
+        let source = origin.source.as_deref().map(|s| super::openapi_sync::stored_source(s, dest));
+        m.extra.insert("openapi".into(), meta_yaml(source.as_deref(), &version));
     })?;
     w.collection_auth(coll_auth)?;
 
@@ -73,6 +76,7 @@ pub fn import_openapi(text: &str, dest: &Path) -> Result<ImportReport> {
         for method in METHODS {
             let Some(op) = item.get(*method) else { continue };
             let mut req = spec.operation(path, method, op, &shared, &mut warnings);
+            req.extra.insert("openapi".into(), op_yaml(&operation_key(method, path)));
             match op.get("security").and_then(Value::as_array) {
                 Some(list) if list.is_empty() => req.auth = Auth::None,
                 Some(list) => {
@@ -80,6 +84,7 @@ pub fn import_openapi(text: &str, dest: &Path) -> Result<ImportReport> {
                     if wanted.is_some() && wanted != global_scheme {
                         if let Some(s) = wanted.as_deref().and_then(|n| schemes.get(n).map(|s| (n, s))) {
                             req.auth = spec.map_scheme(s.0, s.1, &mut warnings);
+                            collect_placeholders(&req.auth, s.0, &mut placeholders);
                         }
                     }
                 }
@@ -103,12 +108,158 @@ pub fn import_openapi(text: &str, dest: &Path) -> Result<ImportReport> {
     for r in root_ops {
         w.request("", r)?;
     }
+    // Environments: one per server, with its variables, plus the
+    // placeholders the auth settings refer to, so the environment editor
+    // lists everything that still needs a value.
+    let mut servers = spec.servers();
+    if let Some(base) = &origin.base {
+        if servers.is_empty() {
+            servers.push(Server { label: String::new(), url: base.clone(), vars: IndexMap::new() });
+        }
+        for s in servers.iter_mut() {
+            if let Some(rest) = s.url.strip_prefix("http://localhost").filter(|r| r.is_empty() || r.starts_with('/')) {
+                if spec.relative_servers {
+                    s.url = format!("{base}{rest}");
+                }
+            }
+        }
+    }
+    let path_vars = spec.path_var_defaults();
+    let mut written = Vec::new();
+    for (i, server) in servers.iter().enumerate() {
+        let name = if i == 0 {
+            "local".to_string()
+        } else if server.label.is_empty() {
+            format!("server {}", i + 1)
+        } else {
+            server.label.clone()
+        };
+        if i > 0 && slugify(&name) == "local" {
+            continue;
+        }
+        let mut vars: IndexMap<String, EnvVar> = IndexMap::new();
+        let url = match (&origin.base_url, i) {
+            (Some(u), 0) if !u.trim().is_empty() => u.trim().trim_end_matches('/').to_string(),
+            _ => server.url.clone(),
+        };
+        vars.insert("baseUrl".into(), EnvVar { value: url, secret: false, description: None });
+        vars.extend(server.vars.clone());
+        for (k, v) in &path_vars {
+            vars.entry(k.clone()).or_insert_with(|| v.clone());
+        }
+        add_placeholders(&mut vars, &placeholders);
+        let mut env = Environment { vars, ..Default::default() };
+        if i == 0 {
+            if !server.label.is_empty() && slugify(&server.label) != "local" {
+                env.name = Some(format!("{} (local)", server.label));
+            }
+            w.local_env(env)?;
+        } else {
+            w.environment(&name, env, IndexMap::new())?;
+        }
+        written.push(name);
+    }
+    if servers.is_empty() {
+        let mut vars: IndexMap<String, EnvVar> = IndexMap::new();
+        let url = origin.base_url.clone().filter(|u| !u.trim().is_empty()).unwrap_or_else(|| "http://localhost".into());
+        vars.insert("baseUrl".into(), EnvVar { value: url.trim_end_matches('/').to_string(), secret: false, description: None });
+        vars.extend(path_vars.clone());
+        add_placeholders(&mut vars, &placeholders);
+        w.local_env(Environment { vars, ..Default::default() })?;
+    }
+
     warnings.sort();
     warnings.dedup();
     for msg in warnings {
         w.warn(msg);
     }
     w.finish()
+}
+
+struct Server {
+    label: String,
+    url: String,
+    vars: IndexMap<String, EnvVar>,
+}
+
+pub(crate) fn parse(text: &str) -> Result<Value> {
+    let yaml: serde_yaml_ng::Value = serde_yaml_ng::from_str(text).context("the file is neither valid JSON nor YAML")?;
+    Ok(yaml_to_json(yaml))
+}
+
+/// `GET /pets/{petId}`: how a request is matched to its operation on update.
+pub(crate) fn operation_key(method: &str, path: &str) -> String {
+    format!("{} {path}", method.to_uppercase())
+}
+
+/// Path parameters that appear in more than one operation, e.g. `{realm}`.
+/// They become variables instead of a value in every request.
+fn shared_path_params(doc: &Value) -> IndexMap<String, usize> {
+    let mut count: IndexMap<String, usize> = IndexMap::new();
+    for (path, item) in doc.get("paths").and_then(Value::as_object).into_iter().flatten() {
+        let ops = METHODS.iter().filter(|m| item.get(**m).is_some()).count();
+        for seg in path.split('/') {
+            if let Some(name) = seg.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
+                *count.entry(name.to_string()).or_default() += ops;
+            }
+        }
+    }
+    count.retain(|_, n| *n > 1);
+    count
+}
+
+/// A variable the imported auth settings use, with where it comes from.
+struct Placeholder {
+    secret: bool,
+    description: String,
+}
+
+/// Collects `{{name}}` and `{{secret.name}}` used by an auth config.
+fn collect_placeholders(auth: &Auth, scheme: &str, out: &mut IndexMap<String, Placeholder>) {
+    let Auth::Config(cfg) = auth else { return };
+    for v in cfg.fields.values() {
+        let Some(text) = v.as_str() else { continue };
+        let mut rest = text;
+        while let Some(start) = rest.find("{{") {
+            let Some(end) = rest[start..].find("}}") else { break };
+            let inner = rest[start + 2..start + end].trim();
+            rest = &rest[start + end + 2..];
+            let (secret, name) = match inner.strip_prefix("secret.") {
+                Some(n) => (true, n),
+                None => (false, inner),
+            };
+            if name.is_empty() || name.starts_with('$') || name.contains('.') || name == "baseUrl" {
+                continue;
+            }
+            out.entry(name.to_string()).or_insert_with(|| Placeholder {
+                secret,
+                description: format!("for the security scheme `{scheme}`"),
+            });
+        }
+    }
+}
+
+pub(crate) fn meta_yaml(source: Option<&str>, version: &str) -> Yaml {
+    let mut m = serde_yaml_ng::Mapping::new();
+    if let Some(s) = source {
+        m.insert("source".into(), s.into());
+    }
+    if !version.is_empty() {
+        m.insert("version".into(), version.into());
+    }
+    Yaml::Mapping(m)
+}
+
+fn op_yaml(key: &str) -> Yaml {
+    let mut m = serde_yaml_ng::Mapping::new();
+    m.insert("operation".into(), key.into());
+    Yaml::Mapping(m)
+}
+
+fn add_placeholders(vars: &mut IndexMap<String, EnvVar>, placeholders: &IndexMap<String, Placeholder>) {
+    for (k, p) in placeholders {
+        vars.entry(k.clone()).or_insert_with(|| EnvVar { value: String::new(), secret: p.secret, description: Some(p.description.clone()) });
+    }
 }
 
 fn first_requirement(v: &Value) -> Option<String> {
@@ -152,6 +303,12 @@ fn yaml_to_json(v: serde_yaml_ng::Value) -> Value {
 struct Spec<'a> {
     doc: &'a Value,
     v3: bool,
+    /// Path parameters used by several operations, with how often.
+    shared: IndexMap<String, usize>,
+    /// Example values seen for shared path parameters.
+    shared_values: std::cell::RefCell<IndexMap<String, String>>,
+    /// The spec lists no servers, or only relative ones.
+    relative_servers: bool,
 }
 
 impl<'a> Spec<'a> {
@@ -161,16 +318,37 @@ impl<'a> Spec<'a> {
             if !v.starts_with('3') {
                 bail!("OpenAPI version {v} is not supported (3.x and Swagger 2.0 are)");
             }
-            Ok(Self { doc, v3: true })
+            Ok(Self::with(doc, true))
         } else if let Some(v) = doc.get("swagger") {
             let v = super::text(Some(v));
             if !v.starts_with('2') {
                 bail!("Swagger version {v} is not supported");
             }
-            Ok(Self { doc, v3: false })
+            Ok(Self::with(doc, false))
         } else {
             Err(anyhow!("not an OpenAPI document: neither `openapi` nor `swagger` is set"))
         }
+    }
+
+    fn with(doc: &'a Value, v3: bool) -> Self {
+        let relative_servers = if v3 {
+            doc.get("servers").and_then(Value::as_array).is_none_or(|a| {
+                a.iter().all(|s| s.get("url").and_then(Value::as_str).is_none_or(|u| u.starts_with('/') || u.is_empty()))
+            })
+        } else {
+            doc.get("host").is_none()
+        };
+        Self { doc, v3, shared: shared_path_params(doc), shared_values: Default::default(), relative_servers }
+    }
+
+    /// Environment variables for shared path parameters, with the first
+    /// example value seen.
+    fn path_var_defaults(&self) -> IndexMap<String, EnvVar> {
+        self.shared_values
+            .borrow()
+            .iter()
+            .map(|(k, v)| (k.clone(), EnvVar { value: v.clone(), secret: false, description: Some("path parameter".into()) }))
+            .collect()
     }
 
     /// Follows local `$ref`s. Unknown or external refs resolve to the input.
@@ -185,20 +363,33 @@ impl<'a> Spec<'a> {
         v
     }
 
-    fn servers(&self) -> Vec<(String, String)> {
+    /// Servers with `{name}` variables turned into knock variables.
+    fn servers(&self) -> Vec<Server> {
         if self.v3 {
             let mut out = Vec::new();
             for s in self.doc.get("servers").and_then(Value::as_array).into_iter().flatten() {
                 let mut url = super::text(s.get("url"));
-                if let Some(vars) = s.get("variables").and_then(Value::as_object) {
-                    for (k, v) in vars {
-                        url = url.replace(&format!("{{{k}}}"), &super::text(v.get("default")));
+                let mut vars = IndexMap::new();
+                if let Some(defs) = s.get("variables").and_then(Value::as_object) {
+                    for (k, v) in defs {
+                        url = url.replace(&format!("{{{k}}}"), &format!("{{{{{k}}}}}"));
+                        let mut about = Vec::new();
+                        if let Some(d) = v.get("description").and_then(Value::as_str).filter(|d| !d.trim().is_empty()) {
+                            about.push(d.trim().to_string());
+                        }
+                        if let Some(e) = v.get("enum").and_then(Value::as_array).filter(|e| !e.is_empty()) {
+                            about.push(format!("one of {}", e.iter().map(|x| super::text(Some(x))).collect::<Vec<_>>().join(", ")));
+                        }
+                        vars.insert(
+                            k.clone(),
+                            EnvVar { value: super::text(v.get("default")), secret: false, description: (!about.is_empty()).then(|| about.join("; ")) },
+                        );
                     }
                 }
                 if url.starts_with('/') || url.is_empty() {
                     url = format!("http://localhost{url}");
                 }
-                out.push((super::text(s.get("description")), url.trim_end_matches('/').to_string()));
+                out.push(Server { label: super::text(s.get("description")), url: url.trim_end_matches('/').to_string(), vars });
             }
             out
         } else {
@@ -211,7 +402,7 @@ impl<'a> Spec<'a> {
                 .map(|a| a.iter().filter_map(Value::as_str).collect())
                 .unwrap_or_default();
             let scheme = if schemes.contains(&"https") { "https" } else { schemes.first().copied().unwrap_or("http") };
-            vec![(String::new(), format!("{scheme}://{host}{base}").trim_end_matches('/').to_string())]
+            vec![Server { label: String::new(), url: format!("{scheme}://{host}{base}").trim_end_matches('/').to_string(), vars: IndexMap::new() }]
         }
     }
 
@@ -352,7 +543,12 @@ impl<'a> Spec<'a> {
             match p.get("in").and_then(Value::as_str).unwrap_or("") {
                 "query" => query.push(row),
                 "path" => {
-                    path_vals.insert(pname, value);
+                    if self.shared.contains_key(&pname) {
+                        self.shared_values.borrow_mut().entry(pname.clone()).or_insert(value);
+                        path_vals.insert(pname.clone(), format!("{{{{{pname}}}}}"));
+                    } else {
+                        path_vals.insert(pname, value);
+                    }
                 }
                 "header" => {
                     if !["accept", "content-type", "authorization"].contains(&pname.to_ascii_lowercase().as_str()) {
@@ -438,6 +634,20 @@ impl<'a> Spec<'a> {
         if summary.is_some() {
             if let Some(id) = op_id {
                 docs.push(format!("Operation id: `{id}`"));
+            }
+        }
+        if let Some(responses) = op.get("responses").and_then(Value::as_object).filter(|r| !r.is_empty()) {
+            let lines: Vec<String> = responses
+                .iter()
+                .map(|(code, r)| {
+                    let d = super::text(self.resolve(r).get("description"));
+                    if d.trim().is_empty() { format!("- `{code}`") } else { format!("- `{code}` {}", d.trim()) }
+                })
+                .collect();
+            docs.push(format!("Responses:\n\n{}", lines.join("\n")));
+            // The first documented success code becomes an assertion.
+            if let Some(code) = responses.keys().filter_map(|c| c.parse::<u16>().ok()).find(|c| (200..300).contains(c)) {
+                req.assert.push(AssertRule { on: AssertTarget::Status, equals: Some(code.into()), enabled: true, ..Default::default() });
             }
         }
         if !docs.is_empty() {
@@ -860,7 +1070,11 @@ components:
         assert_eq!(rep.folders, 2);
         let c = Collection::open(&dir).unwrap();
         assert_eq!(c.manifest.name, "Petstore");
-        assert_eq!(c.environment("local").unwrap().vars["baseUrl"].value, "https://eu.petstore.example.com/v1");
+        let local = c.environment("local").unwrap();
+        assert_eq!(local.vars["baseUrl"].value, "https://{{region}}.petstore.example.com/v1");
+        assert_eq!(local.vars["region"].value, "eu");
+        assert!(local.vars["bearerauth_token"].secret, "secret placeholder listed");
+        assert!(local.vars.contains_key("bearerauth_token"));
         assert_eq!(c.environment("dev-box").unwrap().vars["baseUrl"].value, "http://localhost:3000/v1");
         let Auth::Config(a) = &c.manifest.auth else { panic!() };
         assert_eq!((a.kind.as_str(), a.str("token")), ("bearer", Some("{{secret.bearerauth_token}}")));
@@ -893,9 +1107,15 @@ components:
         assert_eq!(schema["properties"]["owner"]["properties"]["email"]["format"], "email");
         assert!(!schema.to_string().contains("$ref"));
 
+        assert_eq!(create.assert[0].equals, Some(json!(201)));
+        assert!(create.docs.as_deref().unwrap_or("").contains("`201` created"));
+
         let get = c.request("pets/get-pet.yaml").unwrap();
         assert_eq!(get.url, "{{baseUrl}}/pets/:petId");
-        assert_eq!(get.params.path["petId"], "p-1");
+        assert_eq!(get.params.path["petId"], "{{petId}}", "shared by GET and DELETE, so a variable");
+        assert_eq!(local.vars["petId"].value, "p-1");
+        assert_eq!(c.manifest.extra["openapi"]["version"], Yaml::from("1.0.0"));
+        assert_eq!(get.extra["openapi"]["operation"], Yaml::from("GET /pets/{petId}"));
 
         let del = c.request("pets/delete-pets-petid.yaml").unwrap();
         assert_eq!(del.auth, Auth::None);

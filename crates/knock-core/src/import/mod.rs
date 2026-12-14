@@ -22,7 +22,8 @@ use std::path::{Path, PathBuf};
 pub use bruno::import_bruno;
 pub use curl::parse_curl;
 pub use insomnia::import_insomnia;
-pub use openapi::import_openapi;
+pub use openapi::{import_openapi, import_openapi_from, Origin};
+pub mod openapi_sync;
 pub use opencollection::import_opencollection;
 pub use postman::{import_postman, import_postman_environment};
 
@@ -255,6 +256,11 @@ impl Writer {
                 .collect(),
             ..Default::default()
         };
+        self.c.save_environment("local", &env)
+    }
+
+    /// Replaces the default `local` environment with `env` as it is.
+    pub fn local_env(&self, env: Environment) -> Result<()> {
         self.c.save_environment("local", &env)
     }
 

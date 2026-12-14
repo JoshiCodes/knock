@@ -58,15 +58,44 @@ enum Cmd {
     },
     /// Import Postman, Bruno, Insomnia, OpenAPI or a cURL command into a new collection
     Import {
-        /// File, Bruno folder, or "-" to read from stdin
-        source: PathBuf,
+        /// File, Bruno folder, URL of an OpenAPI spec, or "-" to read from stdin
+        source: String,
         /// Folder for the new collection (must be empty or not exist)
         dest: PathBuf,
+        /// Name of the collection (default: from the source)
+        #[arg(long)]
+        name: Option<String>,
+        /// OpenAPI: baseUrl of the local environment (default: the spec's first server)
+        #[arg(long)]
+        base_url: Option<String>,
+    },
+    /// Update a collection from a newer version of its OpenAPI spec
+    Openapi {
+        #[command(subcommand)]
+        cmd: OpenapiCmd,
     },
     /// OAuth 2.0 / OpenID Connect helpers
     Auth {
         #[command(subcommand)]
         cmd: AuthCmd,
+    },
+}
+
+#[derive(Subcommand)]
+enum OpenapiCmd {
+    /// Show what changed in the spec and apply it to the collection
+    Update {
+        /// Collection root
+        path: PathBuf,
+        /// File or URL of the spec (default: the one the collection was imported from)
+        #[arg(long)]
+        source: Option<String>,
+        /// Only show the changes
+        #[arg(long)]
+        dry_run: bool,
+        /// Delete requests whose operation is no longer in the spec (default: keep and mark them)
+        #[arg(long)]
+        delete_removed: bool,
     },
 }
 
@@ -125,7 +154,8 @@ async fn dispatch(cli: Cli) -> Result<i32> {
         Cmd::Run { path, env, reporter, output, bail, delay, vars } => {
             run(&path, env, reporter, output, bail, delay, parse_vars(&vars)?).await
         }
-        Cmd::Import { source, dest } => import(&source, &dest),
+        Cmd::Import { source, dest, name, base_url } => import(&source, &dest, name, base_url).await,
+        Cmd::Openapi { cmd: OpenapiCmd::Update { path, source, dry_run, delete_removed } } => openapi_update(&path, source, dry_run, delete_removed).await,
         Cmd::Auth { cmd } => auth(cmd).await,
     }
 }
@@ -487,22 +517,23 @@ async fn auth(cmd: AuthCmd) -> Result<i32> {
     }
 }
 
-fn import(source: &Path, dest: &Path) -> Result<i32> {
-    use knock_core::import::{self, Kind};
-    let report = if source.is_dir() {
-        import::import_folder(source, dest)?
+async fn import(source: &str, dest: &Path, name: Option<String>, base_url: Option<String>) -> Result<i32> {
+    use knock_core::import::{self, openapi_sync, Kind, Origin};
+    let report = if Path::new(source).is_dir() {
+        import::import_folder(Path::new(source), dest)?
     } else {
-        let text = if source == Path::new("-") {
+        let (text, mut origin) = if source == "-" {
             let mut s = String::new();
             std::io::Read::read_to_string(&mut std::io::stdin(), &mut s)?;
-            s
+            (s, Origin::default())
         } else {
-            std::fs::read_to_string(source).with_context(|| format!("reading {}", source.display()))?
+            openapi_sync::load(source, None).await?
         };
+        origin.base_url = base_url;
         match import::detect(&text) {
             Some(Kind::PostmanCollection) => import::import_postman(&text, dest)?,
             Some(Kind::Insomnia) => import::import_insomnia(&text, dest)?,
-            Some(Kind::Openapi) => import::import_openapi(&text, dest)?,
+            Some(Kind::Openapi) => import::import_openapi_from(&text, dest, &origin)?,
             Some(Kind::Curl) => {
                 let mut req = import::parse_curl(&text)?;
                 let c = Collection::create(dest, "Imported")?;
@@ -520,6 +551,12 @@ fn import(source: &Path, dest: &Path) -> Result<i32> {
             None => bail!("unknown format; knock imports Postman, Bruno, Insomnia, OpenAPI and cURL"),
         }
     };
+    if let Some(n) = name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty()) {
+        let c = Collection::open(&report.collection_root)?;
+        let mut m = c.manifest.clone();
+        m.name = n;
+        c.save_manifest(&m)?;
+    }
     println!(
         "Imported {} requests in {} folders into {}",
         report.requests,
@@ -532,5 +569,54 @@ fn import(source: &Path, dest: &Path) -> Result<i32> {
     for w in &report.warnings {
         println!("{} {w}", "!".if_supports_color(Stdout, |t| t.yellow()));
     }
+    Ok(0)
+}
+
+async fn openapi_update(path: &Path, source: Option<String>, dry_run: bool, delete_removed: bool) -> Result<i32> {
+    use knock_core::import::openapi_sync;
+    let c = Collection::open(path)?;
+    // A path on the command line is relative to where knock runs, a stored
+    // one to the collection.
+    let source = source.map(|s| {
+        let p = Path::new(&s);
+        if s.starts_with("http") || p.is_absolute() { s } else { std::env::current_dir().map(|d| d.join(p).to_string_lossy().into_owned()).unwrap_or(s) }
+    });
+    let Some(source) = source.or_else(|| openapi_sync::info(&c).source) else {
+        bail!("{} was not imported from an OpenAPI spec; pass --source", path.display());
+    };
+    let (text, origin) = openapi_sync::load(&source, Some(&c.root)).await?;
+    let plan = if dry_run { openapi_sync::plan(&c, &text, &origin)? } else { openapi_sync::apply(&c, &text, &origin, delete_removed)? };
+    let ver = |v: &Option<String>| v.clone().unwrap_or_else(|| "?".into());
+    println!("{source}: version {} → {}", ver(&plan.from_version), ver(&plan.to_version));
+    let green = |t: &str| t.if_supports_color(Stdout, |t| t.green()).to_string();
+    let yellow = |t: &str| t.if_supports_color(Stdout, |t| t.yellow()).to_string();
+    let red = |t: &str| t.if_supports_color(Stdout, |t| t.red()).to_string();
+    for op in &plan.added {
+        println!("{} {:<7} {}  {}", green("+"), op.method, op.path, op.name);
+    }
+    for op in &plan.updated {
+        println!("{} {:<7} {}  {}", yellow("~"), op.method, op.path, op.name);
+        for ch in &op.changes {
+            println!("    {ch}");
+        }
+    }
+    for op in &plan.removed {
+        let what = if delete_removed && !dry_run { "deleted" } else { "kept, marked in its docs" };
+        println!("{} {:<7} {}  {} ({what})", red("-"), op.method, op.path, op.name);
+    }
+    for e in &plan.environments {
+        println!("{} {e}", green("+"));
+    }
+    for w in &plan.warnings {
+        println!("{} {w}", yellow("!"));
+    }
+    println!(
+        "\n{} added, {} changed, {} no longer in the spec, {} unchanged{}",
+        plan.added.len(),
+        plan.updated.len(),
+        plan.removed.len(),
+        plan.unchanged,
+        if dry_run { " (dry run, nothing written)" } else { "" }
+    );
     Ok(0)
 }
