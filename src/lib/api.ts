@@ -5,7 +5,10 @@ import type {
 	Environment,
 	FolderMeta,
 	HistoryEntry,
+	ImportReport,
 	Manifest,
+	OpenapiInfo,
+	OpenapiPlan,
 	Preview,
 	Request,
 	SendResult,
@@ -54,6 +57,17 @@ export const api = {
 		invoke<CollectionView>('manifest_save', { col, manifest }),
 	exportOpenapi: (col: string, folder: string | null, path: string) =>
 		invoke<string[]>('export_openapi', { col, folder, path }),
+
+	// `source` is a file, a folder (Bruno) or an http(s) URL.
+	importSource: (source: string, dest: string, name?: string | null, baseUrl?: string | null) =>
+		invoke<[ImportReport, CollectionView]>('import_source', { source, dest, name: name || null, baseUrl: baseUrl || null }),
+	importText: (text: string, dest: string, name?: string | null, baseUrl?: string | null) =>
+		invoke<[ImportReport, CollectionView]>('import_text', { text, dest, name: name || null, baseUrl: baseUrl || null }),
+	openapiInfo: (col: string) => invoke<OpenapiInfo>('openapi_info', { col }),
+	// `source` null reads the spec the collection was made from.
+	openapiPlan: (col: string, source: string | null) => invoke<OpenapiPlan>('openapi_plan', { col, source }),
+	openapiApply: (col: string, source: string | null, deleteRemoved: boolean) =>
+		invoke<[OpenapiPlan, CollectionView]>('openapi_apply', { col, source, deleteRemoved }),
 
 	envGet: (col: string, id: string) => invoke<Environment>('env_get', { col, id }),
 	envSave: (col: string, id: string, env: Environment) =>

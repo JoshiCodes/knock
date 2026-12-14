@@ -171,11 +171,112 @@ function findFolder(nodes: MockNode[], id: string): MockNode | undefined {
 	}
 }
 
+
+// OpenAPI: the demo collection was made from a spec; an update brings 2.4.0.
+const specs: Record<string, { source: string; version: string | null; title: string | null }> = {
+	demo: { source: 'openapi.yaml', version: '2.3.0', title: 'Sigil API' }
+};
+const op = (method: string, path: string, name: string, folder: string, id: string | null, changes: string[] = []) => ({ id, name, method, path, folder, changes });
+function openapiPlan(col: string, source: string | null) {
+	const spec = specs[col];
+	const src = source ?? spec?.source;
+	if (!src) throw 'no spec linked to this collection yet';
+	if (/fail|nope/.test(src)) throw `${src}: could not fetch the spec (connection refused)`;
+	if (spec?.version === '2.4.0' && src === spec.source) {
+		return { source: src, from_version: '2.4.0', to_version: '2.4.0', added: [], updated: [], removed: [], unchanged: 14, environments: [], warnings: [] };
+	}
+	return {
+		source: src,
+		from_version: spec?.version ?? null,
+		to_version: '2.4.0',
+		added: [
+			op('POST', '/api/users/{id}/roles', 'Grant role', 'Users', null),
+			op('DELETE', '/api/users/{id}/roles/{role}', 'Revoke role', 'Users', null),
+			op('GET', '/api/audit', 'Audit log', 'Audit', null)
+		],
+		updated: [
+			op('GET', '/api/users', 'Search', 'Users', 'users/search.gql.yaml', ['query parameter `sort` added', 'query parameter `limit` now required']),
+			op('POST', '/api/login', 'Login', 'Auth', 'auth/login.yaml', ['body schema changed', 'docs updated']),
+			op('PATCH', '/api/users/{id}', 'Update user', 'Users', 'users/update-user.yaml', ['header `If-Match` added'])
+		],
+		removed: [op('GET', '/oauth2/userinfo', 'User Info', 'Auth', 'auth/user-info.yaml')],
+		unchanged: 8,
+		environments: ['new environment `staging`', 'local: variable `region` added'],
+		warnings: ['`/api/export` uses a multipart body with a binary part; the request gets a placeholder file']
+	};
+}
+
+const imported: Record<string, typeof collection> = {};
+function mockImport(args: Record<string, unknown>, text?: string) {
+	const source = String(args.source ?? '');
+	if (/fail|nope/.test(source)) throw `${source}: could not fetch the spec (connection refused)`;
+	const dest = String(args.dest).replace(/\/+$/, '');
+	const isSpec = /openapi|swagger|api-docs|\.ya?ml$/i.test(source) || /^\s*(openapi|swagger)/.test(text ?? '');
+	const name = (args.name as string) || (isSpec ? 'Petstore' : dest.split('/').pop() || 'Imported');
+	const id = `imp-${Object.keys(imported).length + 1}`;
+	const req = (folder: string, n: string, method: string) => ({ node: 'request', id: `${folder}/${n.toLowerCase().replace(/\s+/g, '-')}.yaml`, name: n, type: 'http', method });
+	const c = {
+		id,
+		root: dest,
+		name,
+		tree: {
+			id: '',
+			name,
+			children: [
+				{ node: 'folder', id: 'pets', name: 'Pets', children: [req('pets', 'List pets', 'GET'), req('pets', 'Create pet', 'POST'), req('pets', 'Get pet', 'GET'), req('pets', 'Delete pet', 'DELETE')] },
+				{ node: 'folder', id: 'store', name: 'Store', children: [req('store', 'Inventory', 'GET'), req('store', 'Place order', 'POST')] }
+			]
+		},
+		environments: [
+			{ id: 'local', name: 'local', color: '#2EC4F1', protected: false },
+			{ id: 'production', name: 'production', color: '#FF5C5C', protected: true }
+		],
+		problems: []
+	} as unknown as typeof collection;
+	imported[id] = c;
+	if (isSpec) specs[id] = { source: source || 'pasted', version: '1.0.0', title: name };
+	const warnings = isSpec ? ['`/pets/{id}/photo` takes a binary body; the request gets a placeholder file', 'security scheme `api_key` in a cookie is not supported; set the cookie by hand'] : [];
+	if (args.baseUrl) warnings.length = 0;
+	return [{ collection_root: dest, requests: 6, folders: 2, environments: ['local', 'production'], scripts_skipped: isSpec ? 0 : 3, warnings }, json(c)];
+}
+
 function handle(cmd: string, args: Record<string, unknown>): unknown {
 	switch (cmd) {
 		case 'collection_open':
 		case 'collection_get':
-			return json(collection);
+			return json(imported[args.id as string] ?? collection);
+		case 'import_detect': {
+			const t = String(args.text).trim();
+			if (/^curl\s/i.test(t)) return 'curl';
+			if (/^(\{\s*")?(openapi|swagger)/.test(t)) return 'openapi';
+			if (t.includes('"_postman_id"') || t.includes('getpostman.com')) return 'postman-collection';
+			if (t.includes('"_type"') && t.includes('"export"')) return 'insomnia';
+			return null;
+		}
+		case 'import_source':
+			return new Promise((r, x) => setTimeout(() => { try { r(mockImport(args)); } catch (e) { x(e); } }, 400));
+		case 'import_text':
+			return mockImport(args, String(args.text));
+		case 'openapi_info':
+			return json(specs[args.col as string] ?? { source: null, version: null, title: null });
+		case 'openapi_plan':
+			return new Promise((r, x) => setTimeout(() => { try { r(openapiPlan(args.col as string, args.source as string | null)); } catch (e) { x(e); } }, 300));
+		case 'openapi_apply': {
+			const plan = openapiPlan(args.col as string, args.source as string | null);
+			specs[args.col as string] = { source: plan.source, version: plan.to_version, title: specs[args.col as string]?.title ?? null };
+			if (args.col === 'demo') {
+				const users = findFolder(tree.children, 'users')!;
+				for (const a of plan.added.filter((a) => a.folder === 'Users')) {
+					users.children!.push({ node: 'request', id: `users/${a.name.toLowerCase().replace(/\s+/g, '-')}.yaml`, name: a.name, type: 'http', method: a.method });
+				}
+				if (args.deleteRemoved) {
+					const auth = findFolder(tree.children, 'auth')!;
+					auth.children = auth.children!.filter((n) => n.id !== 'auth/user-info.yaml');
+				}
+				return [plan, json(collection)];
+			}
+			return [plan, json(imported[args.col as string] ?? collection)];
+		}
 		case 'recent_collections':
 			return ['/home/you/projects/sigil/knock', '/home/you/work/billing-api/knock'];
 		case 'request_get':

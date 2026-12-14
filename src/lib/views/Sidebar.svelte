@@ -469,7 +469,7 @@
 				<div class="flex flex-col gap-1.5">
 					<button class="text-left text-accent hover:underline" onclick={openCollection}>Open a folder</button>
 					<button class="text-left text-accent hover:underline" onclick={() => dialogs.newCollection()}>Create a collection</button>
-					<button class="text-left text-accent hover:underline" onclick={() => dialogs.importer()}>Import from Postman, Bruno or cURL</button>
+					<button class="text-left text-accent hover:underline" onclick={() => dialogs.importer()}>Import from OpenAPI, Postman, Bruno…</button>
 				</div>
 			</div>
 		{:else}
@@ -602,6 +602,7 @@
 							<MenuItem onselect={() => ws.openSpecial('collection', r.col.id, null, r.col.name)}>Collection settings</MenuItem>
 							<MenuItem onselect={() => ws.openSpecial('environment', r.col.id, ws.env(r.col.id) ?? r.col.environments[0]?.id ?? null, 'Environments')}>Environments</MenuItem>
 							<MenuItem onselect={() => dialogs.runner(r.col.id, '')}>Run collection</MenuItem>
+							<MenuItem onselect={() => dialogs.openapiUpdate(r.col.id)}>Update from OpenAPI…</MenuItem>
 							<MenuItem onselect={() => revealItemInDir(`${r.col.root}/knock.yaml`)}>Show in file manager</MenuItem>
 							<MenuSeparator />
 							<MenuItem onselect={() => ws.close(r.col.id)}>Close collection</MenuItem>

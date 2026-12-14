@@ -149,8 +149,8 @@
 			{ id: 'a:gql', label: 'New GraphQL request', group: 'Actions', onselect: () => ws.newScratch('graphql') },
 			{ id: 'a:ws', label: 'New WebSocket', group: 'Actions', onselect: () => ws.newScratch('ws') },
 			{ id: 'a:open', label: 'Open collection…', group: 'Actions', hint: 'Ctrl+O', onselect: openCollection },
-			{ id: 'a:create', label: 'New collection…', group: 'Actions', onselect: () => dialogs.newCollection() },
-			{ id: 'a:import', label: 'Import from Postman, Bruno, Insomnia, OpenAPI or cURL…', group: 'Actions', onselect: () => dialogs.importer() },
+			{ id: 'a:create', label: 'New collection…', group: 'Actions', keywords: ['openapi', 'swagger'], onselect: () => dialogs.newCollection() },
+			{ id: 'a:import', label: 'Import from OpenAPI, Postman, Bruno, Insomnia or cURL…', group: 'Actions', onselect: () => dialogs.importer() },
 			{ id: 'a:layout', label: 'Toggle response below / beside', group: 'Actions', onselect: () => ws.setLayout(ws.layout === 'columns' ? 'rows' : 'columns') },
 			{ id: 'a:style-std', label: 'Style: standard', group: 'Actions', keywords: ['theme'], onselect: () => look.setStyle('standard') },
 			{ id: 'a:style-green', label: 'Style: phosphor green', group: 'Actions', keywords: ['theme', 'crt', 'retro'], onselect: () => look.setStyle('green') },
@@ -167,6 +167,7 @@
 			out.push(
 				{ id: 'a:envs', label: 'Manage environments', group: 'Actions', onselect: () => ws.openSpecial('environment', col, ws.env(col) ?? ws.collection(col)?.environments[0]?.id ?? null, 'Environments') },
 				{ id: 'a:run', label: 'Run collection', group: 'Actions', onselect: () => dialogs.runner(col, '') },
+				{ id: 'a:openapi', label: 'Update collection from OpenAPI…', group: 'Actions', keywords: ['swagger', 'spec', 'sync'], onselect: () => dialogs.openapiUpdate(col) },
 				{ id: 'a:colset', label: 'Collection settings', group: 'Actions', onselect: () => ws.openSpecial('collection', col, null, ws.collection(col)?.name ?? 'Collection') }
 			);
 		}

@@ -9,7 +9,8 @@ export type DialogState =
 	| { kind: 'import' }
 	| { kind: 'runner'; col: string; folder: string }
 	| { kind: 'code'; col: string | null; tabKey: string }
-	| { kind: 'save-history'; entry: HistoryEntry };
+	| { kind: 'save-history'; entry: HistoryEntry }
+	| { kind: 'openapi-update'; col: string; source: string | null };
 
 class Dialogs {
 	current = $state<DialogState | null>(null);
@@ -44,6 +45,11 @@ class Dialogs {
 
 	saveHistory(entry: HistoryEntry) {
 		this.current = { kind: 'save-history', entry };
+	}
+
+	/** `source` null: the spec the collection was made from. */
+	openapiUpdate(col: string, source: string | null = null) {
+		this.current = { kind: 'openapi-update', col, source };
 	}
 
 	close() {

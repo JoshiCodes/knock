@@ -9,8 +9,9 @@
 	import { api, errorText } from '$lib/api';
 	import { exportOpenapi } from '$lib/export';
 	import { ws } from '$lib/state/workspace.svelte';
+	import { dialogs } from '$lib/state/dialogs.svelte';
 	import { HEADER_NAMES, headerValues } from '$lib/headers';
-	import type { KeyValue, Manifest } from '$lib/types';
+	import type { KeyValue, Manifest, OpenapiInfo } from '$lib/types';
 
 	let { col }: { col: string } = $props();
 
@@ -31,6 +32,13 @@
 	}
 	$effect(() => {
 		load();
+	});
+
+	// Read again when a dialog closes: an update may have changed the version.
+	let spec = $state<OpenapiInfo | null>(null);
+	$effect(() => {
+		if (dialogs.current) return;
+		api.openapiInfo(col).then((i) => (spec = i), () => (spec = null));
 	});
 
 	let dirty = $derived(m ? JSON.stringify(m) !== saved : false);
@@ -92,6 +100,23 @@
 				<button class="rounded px-3 py-1.5 text-fg-muted hover:text-fg" onclick={() => exportOpenapi(col, null, m?.name ?? 'collection')}>Export as OpenAPI</button>
 				{#if dirty}<button class="rounded bg-accent px-4 py-1.5 font-bold text-accent-fg hover:bg-accent-hover" onclick={save} title="Save (Ctrl+S)">Save</button>{:else}<span class="px-4 py-1.5 text-fg-subtle">Saved</span>{/if}
 			</div>
+
+			<section>
+				<h2 class="k-label mb-2">OpenAPI</h2>
+				{#if spec?.source}
+					<div class="flex items-center gap-4">
+						<div class="min-w-0 flex-1">
+							<div class="mono truncate text-[12px] text-fg" title={spec.source}>{spec.source}</div>
+							<div class="text-[12px] text-fg-subtle">{spec.title ?? 'Spec'}{spec.version ? `, version ${spec.version}` : ''}</div>
+						</div>
+						<button class="shrink-0 rounded border border-line bg-input px-3 py-1.5 hover:border-border-strong" onclick={() => dialogs.openapiUpdate(col)}>Update from spec…</button>
+					</div>
+				{:else}
+					<p class="text-[12px] text-fg-subtle">
+						Not made from a spec. <button class="text-accent hover:underline" onclick={() => dialogs.openapiUpdate(col)}>Link an OpenAPI spec…</button>
+					</p>
+				{/if}
+			</section>
 
 			<section>
 				<h2 class="k-label mb-2">Headers</h2>

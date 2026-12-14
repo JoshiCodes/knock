@@ -354,3 +354,39 @@ export interface HistoryEntry {
 	error: string | null;
 	has_body: boolean;
 }
+
+export interface ImportReport {
+	collection_root: string;
+	requests: number;
+	folders: number;
+	environments: string[];
+	scripts_skipped: number;
+	warnings: string[];
+}
+
+export interface OpenapiInfo {
+	source: string | null;
+	version: string | null;
+	title: string | null;
+}
+
+export interface OpenapiOp {
+	id: string | null;
+	name: string;
+	method: string;
+	path: string;
+	folder: string;
+	changes: string[];
+}
+
+export interface OpenapiPlan {
+	source: string;
+	from_version: string | null;
+	to_version: string | null;
+	added: OpenapiOp[];
+	updated: OpenapiOp[];
+	removed: OpenapiOp[];
+	unchanged: number;
+	environments: string[];
+	warnings: string[];
+}

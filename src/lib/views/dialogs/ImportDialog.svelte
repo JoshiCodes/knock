@@ -2,27 +2,22 @@
 	import { invoke } from '@tauri-apps/api/core';
 	import { open as openDialog } from '@tauri-apps/plugin-dialog';
 	import { Modal, Button, Field, Input, Textarea, Alert, toast } from '@joshicodes/cock';
+	import SpecSource from '$lib/ui/SpecSource.svelte';
+	import ChoiceList from '$lib/ui/ChoiceList.svelte';
 	import { dialogs } from '$lib/state/dialogs.svelte';
 	import { ws } from '$lib/state/workspace.svelte';
-	import { errorText } from '$lib/api';
-	import type { CollectionView } from '$lib/types';
+	import { api, errorText } from '$lib/api';
+	import type { ImportReport } from '$lib/types';
 
-	interface Report {
-		collection_root: string;
-		requests: number;
-		folders: number;
-		environments: string[];
-		scripts_skipped: number;
-		warnings: string[];
-	}
+	type Kind = 'openapi' | 'postman' | 'bruno' | 'insomnia' | 'curl';
 
-	let open = $state(true);
-	let source = $state('');
-	let pasted = $state('');
-	let dest = $state('');
-	let detected = $state<string | null>(null);
-	let busy = $state(false);
-	let report = $state<Report | null>(null);
+	const KINDS: { id: Kind; name: string; what: string }[] = [
+		{ id: 'openapi', name: 'OpenAPI / Swagger', what: 'Requests per tag, parameters, bodies from schemas, servers as environments, auth' },
+		{ id: 'postman', name: 'Postman', what: 'Collection v2 export with folders, variables and auth' },
+		{ id: 'bruno', name: 'Bruno', what: 'A collection folder with its requests and environments' },
+		{ id: 'insomnia', name: 'Insomnia', what: 'Export v4 with workspaces, folders and environments' },
+		{ id: 'curl', name: 'cURL', what: 'One command becomes one request, credentials go to secrets' }
+	];
 
 	const LABEL: Record<string, string> = {
 		curl: 'cURL command',
@@ -31,6 +26,29 @@
 		insomnia: 'Insomnia export',
 		openapi: 'OpenAPI / Swagger'
 	};
+	// What import_detect calls each source.
+	const DETECTS: Record<Kind, string[]> = {
+		openapi: ['openapi'],
+		postman: ['postman-collection', 'postman-environment'],
+		bruno: [],
+		insomnia: ['insomnia'],
+		curl: ['curl']
+	};
+
+	let open = $state(true);
+	let kind = $state<Kind>('openapi');
+	let source = $state('');
+	let pasted = $state('');
+	let baseUrl = $state('');
+	let dest = $state('');
+	let detected = $state<string | null>(null);
+	let busy = $state(false);
+	let report = $state<ImportReport | null>(null);
+
+	let canPaste = $derived(kind !== 'bruno');
+	let usesSource = $derived(kind !== 'curl');
+	let ready = $derived(!!dest.trim() && (usesSource && source.trim() ? true : canPaste && !!pasted.trim()));
+	let mismatch = $derived(detected && !DETECTS[kind].includes(detected) ? (LABEL[detected] ?? detected) : null);
 
 	$effect(() => {
 		const t = pasted;
@@ -38,8 +56,14 @@
 		invoke<string | null>('import_detect', { text: t }).then((k) => (detected = k));
 	});
 
+	function sourceChanged() {
+		source = '';
+		if (kind === 'bruno') pasted = '';
+	}
+
 	async function pickFile() {
-		const p = await openDialog({ title: 'File to import', filters: [{ name: 'Collections and specs', extensions: ['json', 'yaml', 'yml'] }] });
+		const filters = kind === 'postman' || kind === 'insomnia' ? [{ name: 'Export', extensions: ['json', 'yaml', 'yml'] }] : undefined;
+		const p = await openDialog({ title: `${KINDS.find((k) => k.id === kind)?.name} file`, filters });
 		if (typeof p === 'string') {
 			source = p;
 			pasted = '';
@@ -47,10 +71,7 @@
 	}
 	async function pickBruno() {
 		const p = await openDialog({ directory: true, title: 'Bruno collection folder' });
-		if (typeof p === 'string') {
-			source = p;
-			pasted = '';
-		}
+		if (typeof p === 'string') source = p;
 	}
 	async function pickDest() {
 		const p = await openDialog({ directory: true, title: 'Folder for the new knock collection' });
@@ -59,11 +80,14 @@
 
 	async function run() {
 		if (!dest) return toast.info('Choose where the new collection goes');
+		if (!ready || busy) return;
 		busy = true;
+		const base = kind === 'openapi' ? baseUrl.trim() : null;
 		try {
-			const [r, view] = source
-				? await invoke<[Report, CollectionView]>('import_source', { source, dest })
-				: await invoke<[Report, CollectionView]>('import_text', { text: pasted, dest });
+			const [r, view] =
+				usesSource && source.trim()
+					? await api.importSource(source.trim(), dest, null, base)
+					: await api.importText(pasted, dest, null, base);
 			ws.upsert(view);
 			ws.focusCol = view.id;
 			report = r;
@@ -80,7 +104,7 @@
 	}
 </script>
 
-<Modal bind:open title="Import" description="Creates a new knock collection from Postman, Bruno, Insomnia, OpenAPI or a cURL command. The source stays untouched." size="lg" onclose={close}>
+<Modal bind:open title="Import" description="Creates a new knock collection. The source stays untouched." size="lg" onclose={close}>
 	{#if report}
 		<div class="flex flex-col gap-3">
 			<p class="text-fg">
@@ -99,19 +123,55 @@
 			{/if}
 		</div>
 	{:else}
-		<div class="flex flex-col gap-4">
-			<div class="flex gap-2">
-				<Button variant="outline" onclick={pickFile}>Choose file…</Button>
-				<Button variant="outline" onclick={pickBruno}>Bruno folder…</Button>
-				{#if source}<span class="mono flex min-w-0 items-center truncate text-[12px] text-fg-muted">{source}</span>{/if}
-			</div>
-			{#if !source}
-				<Field label="Or paste" description={detected ? `Recognised: ${LABEL[detected] ?? detected}` : 'A cURL command, or the JSON/YAML of an export or spec'}>
+		<div class="flex flex-col gap-5">
+			<ChoiceList bind:value={kind} options={KINDS} label="Import from" onchange={sourceChanged} />
+
+			{#if kind === 'openapi'}
+				<Field label="Spec" description="A file, or a URL knock fetches once. You can update the collection from it later.">
+					{#snippet children(attrs)}<SpecSource {...attrs} bind:value={source} onpick={() => (pasted = '')} />{/snippet}
+				</Field>
+			{:else if kind === 'bruno'}
+				<Field label="Bruno folder" description="The folder that holds bruno.json">
 					{#snippet children(attrs)}
-						<Textarea {...attrs} bind:value={pasted} class="mono h-40 text-[12px]" placeholder="curl https://api.example.com/users -H 'Authorization: Bearer …'" />
+						<div class="flex gap-2">
+							<Input {...attrs} bind:value={source} class="mono flex-1" placeholder="/home/you/projects/api/bruno" />
+							<Button variant="outline" onclick={pickBruno}>Choose…</Button>
+						</div>
+					{/snippet}
+				</Field>
+			{:else if kind !== 'curl'}
+				<Field label="File">
+					{#snippet children(attrs)}
+						<div class="flex gap-2">
+							<Input {...attrs} bind:value={source} class="mono flex-1" placeholder={kind === 'postman' ? 'api.postman_collection.json' : 'Insomnia_export.json'} />
+							<Button variant="outline" onclick={pickFile}>Choose file…</Button>
+						</div>
 					{/snippet}
 				</Field>
 			{/if}
+
+			{#if canPaste && !(usesSource && source.trim())}
+				<Field
+					label={kind === 'curl' ? 'Command' : 'Or paste'}
+					description={mismatch ? `This looks like a ${mismatch}. It is imported as that.` : detected ? `Recognised: ${LABEL[detected] ?? detected}` : undefined}
+				>
+					{#snippet children(attrs)}
+						<Textarea
+							{...attrs}
+							bind:value={pasted}
+							class="mono {kind === 'curl' ? 'h-32' : 'h-20'} text-[12px]"
+							placeholder={kind === 'curl' ? "curl https://api.example.com/users -H 'Authorization: Bearer …'" : kind === 'openapi' ? 'openapi: 3.1.0' : 'The JSON of the export'}
+						/>
+					{/snippet}
+				</Field>
+			{/if}
+
+			{#if kind === 'openapi'}
+				<Field label="Base URL" description={'Every request uses {{baseUrl}}; this sets it in the local environment. Change it there any time.'}>
+					{#snippet children(attrs)}<Input {...attrs} bind:value={baseUrl} class="mono" placeholder="from the spec's servers (or the URL's host)" spellcheck="false" />{/snippet}
+				</Field>
+			{/if}
+
 			<Field label="New collection folder">
 				{#snippet children(attrs)}
 					<div class="flex gap-2">
@@ -128,7 +188,7 @@
 				<Button onclick={close}>Done</Button>
 			{:else}
 				<Button variant="ghost" onclick={close}>Cancel</Button>
-				<Button onclick={run} loading={busy} disabled={!dest || (!source && !pasted.trim())}>Import</Button>
+				<Button onclick={run} loading={busy} disabled={!ready}>Import</Button>
 			{/if}
 		</div>
 	{/snippet}
